@@ -11,9 +11,11 @@
 /* 모음 페이지(나만 봄). 2026-12-09 저자 시안 C '장부' + "요청이랑 질문이랑 바로 식별되게":
    프로젝트마다 펼친 장 한 장, 페이지는 줄 하나. 색은 초록 한 계열(피드백.md D)이라 질문·요청은 색이 아니라 모양으로 가른다:
    질문 = 테두리 이름표 + 말풍선 ?, 막대 하나(답 찬 만큼) / 요청 = 칠한 이름표 + 받은편지함, 막대 세 칸(새·하는 중·끝).
-   맨 위 막대 하나가 전체: 새 요청 · 하는 중 · 빈 질문 · 끝난 것. 처리할 것이 있는 장만 왼쪽 띠가 진초록. */
+   2026-12-09 저자 "질문이랑 요청은 색깔을 다르게": 이 페이지에서만 질문은 남색(--q), 요청은 초록. 모양 차이도 그대로 둔다(색이 안 보여도 갈리게).
+   맨 위 막대는 처리 안 된 것만(새 요청·하는 중·빈 질문). 끝낸 요청·받은 답은 넣지 않는다(저자 "계속 쌓이니"). 막대 칸 사이 2px 틈. */
 :root { --ink: #13281e; --muted: #56705f; --main: #0f6e43; --line: #cfdcd4; --row: #e1eae4; --paper: #f7fbf8; --bg: #e4ece7; --edge: #cfdcd4;
-  --s-new: #0f6e43; --s-doing: #4a9e72; --s-wait: #9ccfb2; --s-done: #d3e8db; --tint: #e2f0e7 }
+  --s-new: #0f6e43; --s-doing: #8fd0ab; --s-done: #d3e8db; --tint: #e2f0e7;
+  --q: #34489a; --q-track: #e3e7f4; --s-wait: #34489a }
 * { box-sizing: border-box }
 html { background: var(--bg) }
 body { margin: 0; color: var(--ink); background: var(--bg); min-height: 100vh; word-break: keep-all;
@@ -45,7 +47,7 @@ h1 { margin: 0; font: 700 clamp(28px, 5vw, 40px)/1.15 "Gowun Batang", serif; let
 .tlist .tx { min-width: 0 } .tlist .tx b { font-weight: 500; overflow-wrap: anywhere }
 .tlist a { font-size: 13px; font-weight: 600; color: var(--main); text-decoration: none; white-space: nowrap }
 .clear { margin: 6px 0 0; color: var(--muted); font-size: 14px }
-.stack { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--s-done) }
+.stack { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; margin: 12px 0 0 }
 .stack i { display: block; min-width: 0 }
 .keys { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; font-size: 13px; color: var(--muted) }
 .keys span { display: inline-flex; align-items: center; gap: 6px }
@@ -54,7 +56,7 @@ h1 { margin: 0; font: 700 clamp(28px, 5vw, 40px)/1.15 "Gowun Batang", serif; let
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none }
 .s-new { background: var(--s-new) } .s-doing { background: var(--s-doing) } .s-wait { background: var(--s-wait) } .s-done { background: var(--s-done) }
 
-.book { background: var(--paper); border-radius: 6px 22px 22px 6px; border-left: 6px solid var(--s-wait); padding: 18px 26px 8px;
+.book { background: var(--paper); border-radius: 6px 22px 22px 6px; border-left: 6px solid #b9d6c5; padding: 18px 26px 8px;
   box-shadow: 0 1px 0 #c9d8cf, 0 12px 26px -18px rgba(15,61,42,.35) }
 .book.hot { border-left-color: var(--s-new) }
 .book h2 { margin: 0 0 6px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
@@ -74,7 +76,7 @@ button.fold svg { flex: none; transition: transform .18s }
 .row.off { opacity: .7 }
 .kd { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 8px 3px 6px; border-radius: 7px; justify-self: start; white-space: nowrap }
 .kd svg { flex: none }
-.kd.q { color: var(--main); border: 1.5px solid var(--main); background: transparent }
+.kd.q { color: var(--q); border: 1.5px solid var(--q); background: var(--q-track) }
 .kd.r { color: #fff; background: var(--main); border: 1.5px solid var(--main) }
 .pg { min-width: 0 }
 .pg b { font-weight: 600; overflow-wrap: anywhere }
@@ -82,10 +84,10 @@ button.fold svg { flex: none; transition: transform .18s }
 .pg .err { display: block; font-size: 12px; color: #8a4b0f }
 .badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; white-space: nowrap }
 .badge.r { color: #fff; background: var(--s-new) }
-.badge.q { color: var(--main); box-shadow: inset 0 0 0 1.5px var(--main) }
-.bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--row) }
+.badge.q { color: var(--q); box-shadow: inset 0 0 0 1.5px var(--q) }
+.bar { display: flex; gap: 2px; height: 10px; border-radius: 3px; overflow: hidden; background: var(--row) }
 .bar i { display: block; min-width: 0 }
-.bar.q i { background: var(--s-doing) }
+.bar.q { background: var(--q-track) } .bar.q i { background: var(--q) }
 .num { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap }
 .num b { color: var(--ink); font-size: 15px }
 .acts { display: flex; gap: 8px; align-items: center; justify-content: flex-end }
@@ -302,6 +304,7 @@ function has(p, q) { var x = (p.ans || {})[q.id] || {}; return !!(x.answer || x.
 var IC_Q = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 13 11.5H7.5L4.5 14v-2.5H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.6 5.6a1.5 1.5 0 1 1 2 1.4c-.4.2-.6.5-.6.9v.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="9.6" r=".8" fill="currentColor"/></svg>';
 var IC_R = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 9.2 3.6 3.4A1.2 1.2 0 0 1 4.7 2.6h6.6a1.2 1.2 0 0 1 1.1.8l1.8 5.8v3.4a1.2 1.2 0 0 1-1.2 1.2H3a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M1.8 9.2h3.6l1 1.6h3.2l1-1.6h3.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 var CHEV = '<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5l4.5 4.5L11.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function seg(cls, n, all) { return n && all ? '<i class="' + cls + '" style="flex:' + n + ' 1 0"></i>' : '' }
 function qDone(p) { return (p.qs || []).filter(function (q) { return has(p, q) }).length }
 function work(p) { return p.kind === 'request' ? reqCount(p).new : (p.qs || []).length - qDone(p) }
 
@@ -318,7 +321,7 @@ function row(p) {
     var last = Object.keys(p.reqs || {}).map(function (k) { return (p.reqs[k] || {}).at || 0 }).sort(function (a, b) { return b - a })[0];
     var sub = [period(s.until), hoursText(s.hours)].filter(Boolean).join(', ') || (last ? '마지막 요청 ' + ago(last) : '아직 요청 없음');
     h += '<div class="pg"><b>' + esc(p.title) + '</b>' + (c.new ? '<span class="badge r">새 ' + c.new + '</span>' : '') + '<span class="sub">' + esc(sub) + '</span></div>' +
-      '<div class="bar" aria-hidden="true"><i class="s-new" style="width:' + pct(c.new) + '"></i><i class="s-doing" style="width:' + pct(c.doing) + '"></i><i class="s-done" style="width:' + pct(c.done) + '"></i></div>' +
+      '<div class="bar" aria-hidden="true">' + seg('s-new', c.new, all) + seg('s-doing', c.doing, all) + seg('s-done', c.done, all) + '</div>' +
       '<div class="num">새 <b>' + c.new + '</b>, 하는 중 <b>' + c.doing + '</b>, 끝 <b>' + c.done + '</b></div>' + acts;
     return h + '</div>';
   }
@@ -369,7 +372,9 @@ function render() {
     var left = (p.qs || []).filter(function (q) { return !has(p, q) });
     return '<li><span class="kd q">' + IC_Q + '질문</span><div class="tx"><b>빈칸 ' + x.n + '개: ' + esc(cut(left.slice(0, 2).map(function (q) { return q.q }).join(' / '), 80)) + '</b><span class="sub">' + where + '</span></div><a href="' + esc(p.href) + '" target="_blank" rel="noopener">열기 ↗</a></li>';
   };
-  var h = '<section class="todo' + (todo.length ? ' has' : '') + '"><h2>처리할 것 <b>' + (t.new + t.doing + t.wait) + '</b><small>새 요청 ' + t.new + '건, 하는 중 ' + t.doing + '건, 빈 질문 ' + t.wait + '개</small></h2>' +
+  var h = '<section class="todo' + (todo.length ? ' has' : '') + '"><h2>처리할 것 <b>' + (t.new + t.doing + t.wait) + '</b></h2>' +
+    (todo.length ? '<div class="stack" aria-hidden="true">' + seg('s-new', t.new, 1) + seg('s-doing', t.doing, 1) + seg('s-wait', t.wait, 1) + '</div>' +
+      '<div class="keys"><span><i class="sw s-new"></i>새 요청 <b>' + t.new + '</b></span><span><i class="sw s-doing"></i>하는 중 <b>' + t.doing + '</b></span><span><i class="sw s-wait"></i>빈 질문 <b>' + t.wait + '</b></span></div>' : '') +
     (todo.length ? '<ul class="tlist">' + todo.slice(0, MAX).map(item).join('') + '</ul>' + (todo.length > MAX ? '<p class="sub">외 ' + (todo.length - MAX) + '건은 아래 장에서 보시면 됩니다.</p>' : '')
       : '<p class="clear">처리할 것이 없습니다. 새 요청과 빈 질문이 생기면 여기에 모입니다.</p>') + '</section>';
   if (regErr) h += '<p class="warn">' + esc(regErr) + '</p>';
