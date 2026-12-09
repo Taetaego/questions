@@ -85,6 +85,13 @@ button.mini { min-height: 32px; min-width: 0; padding: 0 10px; font-size: 13px; 
 .top button.mini { flex: none }
 h2 button.mini { font-weight: 400 }
 .acct { font-size: 12px; color: var(--muted); max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* 묶음 접기(2026-12-09 저자 "각 사업체별로 닫고 열 수 있게 아래 화살표"): 접은 묶음은 그 기기에 기억 */
+button.fold { min-width: 0; min-height: 36px; padding: 0 6px 0 0; border: 0; background: none; color: inherit; font-size: 18px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px }
+button.fold small { font-size: 13px; font-weight: 400; color: var(--muted) }
+button.fold svg { flex: none; transition: transform .18s }
+section.shut button.fold svg { transform: rotate(-90deg) }
+section.shut > .grid { display: none }
+@media (prefers-reduced-motion: reduce) { button.fold svg { transition: none } }
 details.arc > summary { cursor: pointer; font-size: 15px; font-weight: 600; color: var(--muted); padding: 4px 0; list-style-position: inside }
 details.arc[open] > summary { margin-bottom: 12px }
 .card.off { opacity: .72 }
@@ -228,6 +235,7 @@ function loadOne(name) {
     return p;
   });
 }
+function folded() { try { return JSON.parse(lsGet('qp_folded') || '{}') || {} } catch (e) { return {} } }
 function labels() { var o = {}, a = projects.projects || {}, b = reg.projects || {}; Object.keys(a).forEach(function (k) { o[k] = a[k] }); Object.keys(b).forEach(function (k) { o[k] = b[k] }); return o }
 
 // ---------- 그리기 ----------
@@ -290,7 +298,10 @@ function render() {
   if (regErr) h += '<p class="warn">' + esc(regErr) + '</p>';
   if (!live.length) h += '<p class="empty">아직 페이지가 없습니다.' + (user ? ' 위 \'새 페이지\'로 만드시면 됩니다.' : '') + '</p>';
   h += keys.map(function (k) {
-    return '<section><h2>' + esc(names[k] || k) + ' <small>페이지 ' + groups[k].length + '개</small>' +
+    var shut = !!folded()[k];
+    return '<section' + (shut ? ' class="shut"' : '') + ' data-k="' + esc(k) + '"><h2><button type="button" class="fold" data-act="fold" data-k="' + esc(k) + '" aria-expanded="' + !shut + '">' +
+      '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5l4.5 4.5L11.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      esc(names[k] || k) + ' <small>페이지 ' + groups[k].length + '개</small></button>' +
       (user ? '<button type="button" class="mini" data-act="group" data-k="' + esc(k) + '">이름 바꾸기</button>' : '') +
       '</h2><div class="grid">' + groups[k].map(card).join('') + '</div></section>';
   }).join('');
@@ -490,7 +501,13 @@ function saveGroup() {
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]'); if (!b) return;
   var a = b.dataset.act;
-  if (a === 'manage') manage(b.dataset.n);
+  if (a === 'fold') {
+    var fo = folded(), k = b.dataset.k, sec = b.closest('section');
+    if (fo[k]) delete fo[k]; else fo[k] = 1;
+    lsSet('qp_folded', JSON.stringify(fo));
+    sec.classList.toggle('shut', !!fo[k]); b.setAttribute('aria-expanded', String(!fo[k]));
+  }
+  else if (a === 'manage') manage(b.dataset.n);
   else if (a === 'group') renameGroup(b.dataset.k);
   else if (a === 'close') closeDlg();
   else if (a === 'del') askDelete();
