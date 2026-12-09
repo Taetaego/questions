@@ -131,14 +131,15 @@ dialog:has(.dl.fixed) { overflow: hidden }
 input[type=text], select, textarea { font: inherit; font-size: 15px; font-weight: 400; color: var(--ink); width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 12px;
   border: 1px solid rgba(15,110,67,.28); background: #fff }
 textarea { min-height: 150px; resize: vertical; line-height: 1.5 }
-.kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border: 0; margin: 0; padding: 0 }
+.kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border: 0; margin: 0; padding: 0 }
 .kinds legend { font-size: 14px; font-weight: 600; padding: 0; margin-bottom: 6px }
 .kinds label { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(15,110,67,.25); background: #fff; cursor: pointer; font-size: 14px }
 .kinds label small { color: var(--muted); font-size: 12px }
 .kinds input { position: absolute; opacity: 0; pointer-events: none }
 .kinds label b { display: inline-flex; align-items: center; gap: 6px }
 .kinds label.kq b { color: var(--q) } .kinds label.kr b { color: var(--main) }
-.kinds label.kq:has(input:checked) { border-color: var(--q); background: var(--q-track); box-shadow: inset 0 0 0 1px var(--q) }
+.kinds label.ki b { color: var(--q) }
+.kinds label.kq:has(input:checked), .kinds label.ki:has(input:checked) { border-color: var(--q); background: var(--q-track); box-shadow: inset 0 0 0 1px var(--q) }
 .kinds label.kr:has(input:checked) { border-color: var(--main); background: var(--tint); box-shadow: inset 0 0 0 1px var(--main) }
 .dl.fixed { height: min(820px, calc(100dvh - 34px)) }
 .dbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; margin: 0 -6px; padding: 2px 6px 4px }
@@ -473,7 +474,8 @@ function newPage(preset) {
   openDlg('<form class="dl fixed" id="nf" novalidate>' + dh(preset && all[preset] ? all[preset] + '에 새 페이지' : '새 페이지') + '<div class="dbody">' +
     '<fieldset class="kinds"><legend>종류</legend>' +
     '<label class="kq"><input type="radio" name="kind" value="question" checked><b>' + IC_Q + '질문 페이지</b><small>내가 묻고 고객이 답합니다</small></label>' +
-    '<label class="kr"><input type="radio" name="kind" value="request"><b>' + IC_R + '요청 페이지</b><small>고객이 수정·요청과 스크린샷을 보냅니다</small></label></fieldset>' +
+    '<label class="kr"><input type="radio" name="kind" value="request"><b>' + IC_R + '요청 페이지</b><small>고객이 수정·요청과 스크린샷을 보냅니다</small></label>' +
+    '<label class="ki"><input type="radio" name="kind" value="intake"><b>' + IC_Q + '사전 질문지</b><small>의뢰 받을 때 준비된 질문을 한 번에 보냅니다</small></label></fieldset>' +
     '<label class="f">묶음 <small>모음 페이지에서 이 이름 아래에 모입니다</small><select name="group">' + opts + '<option value="__new"' + (keys.length ? '' : ' selected') + '>+ 새 묶음 만들기</option></select></label>' +
     '<label class="f" id="ngb" hidden>새 묶음 이름<input type="text" name="glabel" maxlength="60" placeholder="예: OO카페 홈페이지"></label>' +
     '<label class="f">제목 <small>고객에게 보이는 페이지 제목</small><input type="text" name="title" maxlength="100" placeholder="예: OO카페 사장님께 여쭙는 질문" autofocus></label>' +
@@ -481,6 +483,7 @@ function newPage(preset) {
     '<p class="prev" id="purl"></p>' +
     '<div class="f" id="qb"><label for="nq">처음 질문 <small>구글 시트에서 칸을 복사해 붙여 넣거나, 시트 주소(링크가 있는 모든 사용자 · 뷰어), 또는 한 줄에 질문 하나. 비워 두면 나중에 페이지에서 더하실 수 있습니다(제목 10번).</small></label>' +
     '<textarea id="nq" name="qs" rows="7" placeholder="분류\t질문\n가게\t영업시간이 어떻게 되나요?\n\t· 왜 여쭙나요: 첫 화면에 넣으려고요\n\n또는 한 줄에 질문 하나씩"></textarea><p class="prev" id="qprev" aria-live="polite"></p></div>' +
+    '<div class="f" id="ib" hidden><p class="hint">준비된 질문 20개(기본 정보, 무엇을 만들까요, 모양과 글, 자료와 관리, 일정과 예산)를 넣어 만듭니다. 고르는 질문은 고객이 누르기만 하면 저장됩니다. 만든 뒤 페이지 제목을 10번 눌러 이 고객에게 맞게 질문을 고치거나 더하시면 됩니다. 질문 원본은 저장소의 p/intake.json입니다.</p></div>' +
     '<label class="chk" id="scb" hidden><input type="checkbox" name="scope" checked><span>안내 상자에 수정 범위 한 줄 넣기<br><span class="hint">"수정 기간에는 만든 기능의 오류와 작은 손질을 고쳐 드립니다. 새 기능은 내용을 보고 따로 말씀드리겠습니다."</span></span></label>' +
     '</div><p class="ferr" id="ferr" aria-live="polite"></p>' +
     '<div class="acts"><button type="button" data-act="close">그만두기</button><button type="submit" class="pri" id="mk">만들기</button></div></form>');
@@ -488,9 +491,9 @@ function newPage(preset) {
   syncNew();
 }
 function syncNew() {
-  var f = D.f, isQ = f.kind.value === 'question', isNew = f.group.value === '__new';
-  $('ngb').hidden = !isNew; $('qb').hidden = !isQ; $('scb').hidden = isQ;
-  var mk = $('mk'); if (!mk.disabled) { mk.textContent = isQ ? '질문 페이지 만들기' : '요청 페이지 만들기'; mk.classList.toggle('qb', isQ); mk.classList.toggle('rb', !isQ) }
+  var f = D.f, isQ = f.kind.value === 'question', isI = f.kind.value === 'intake', isNew = f.group.value === '__new';
+  $('ngb').hidden = !isNew; $('qb').hidden = !isQ; $('ib').hidden = !isI; $('scb').hidden = isQ || isI;
+  var mk = $('mk'); if (!mk.disabled) { mk.textContent = isQ ? '질문 페이지 만들기' : isI ? '사전 질문지 만들기' : '요청 페이지 만들기'; mk.classList.toggle('qb', isQ || isI); mk.classList.toggle('rb', !isQ && !isI) }
   if (isNew) D.gkey = newKey(f.glabel.value);
   if (!D.nameDirty) f.name.value = autoName();
   $('purl').textContent = '주소: ' + pageUrl(f.name.value || '…');
@@ -514,7 +517,10 @@ function createPage() {
   if (/^demo/.test(name)) return err('주소 이름은 demo로 시작할 수 없습니다(시험 화면 주소와 겹침).'), f.name.focus();
   if (taken(name)) return err('이미 있는 주소 이름입니다.'), f.name.focus();
   $('mk').disabled = true; $('mk').textContent = '만드는 중…'; $('ferr').textContent = '';
-  var qsP = kind !== 'question' ? Promise.resolve(null) : sheetUrl(f.qs.value)
+  // 사전 질문지는 질문 페이지와 같은 종류(question)로 만들고, 질문만 저장소의 p/intake.json에서 가져와 넣는다(Firebase 규칙 그대로)
+  var isI = kind === 'intake'; if (isI) kind = 'question';
+  var qsP = isI ? text('p/intake.json').then(function (t) { var j = JSON.parse(t); if (!j.questions || !j.questions.length) throw new Error(); return j }).catch(function () { throw new Error('사전 질문지 원본(p/intake.json)을 읽지 못했습니다. 잠시 뒤 다시 눌러 주세요.') })
+    : kind !== 'question' ? Promise.resolve(null) : sheetUrl(f.qs.value)
     ? text(sheetUrl(f.qs.value)).then(function (t) { if (/^\s*</.test(t)) throw new Error(); return toQuestions(t) }).catch(function () { throw new Error('시트를 읽지 못했습니다. 공유를 \'링크가 있는 모든 사용자 · 뷰어\'로 바꾸거나, 시트에서 칸을 모두 골라 복사해 붙여 넣으시면 됩니다.') })
     : Promise.resolve(D.parsed);
   qsP.then(function (qd) {
@@ -527,7 +533,7 @@ function createPage() {
     lsSet('qp_lastgroup', gkey);
     var u = pageUrl(name);
     dlg.innerHTML = '<div class="dl">' + dh('만들었습니다') +
-      '<div class="done"><b>' + esc(title) + '</b><span class="hint">' + (kind === 'request' ? '요청 페이지' : '질문 페이지 · 질문 ' + (qd ? qd.questions.length : 0) + '개') + ' · ' + esc(labels()[gkey] || glabel) + '</span>' +
+      '<div class="done"><b>' + esc(title) + '</b><span class="hint">' + (kind === 'request' ? '요청 페이지' : (isI ? '사전 질문지, 질문 ' : '질문 페이지 · 질문 ') + (qd ? qd.questions.length : 0) + '개') + ' · ' + esc(labels()[gkey] || glabel) + '</span>' +
       '<input type="text" id="lnk" readonly value="' + esc(u) + '" aria-label="고객에게 보낼 링크"></div>' +
       '<p class="hint">' + (kind === 'request' ? '알림 시간·수정 기간은 페이지 제목을 10번 눌러 고르시면 됩니다.' : '질문을 고치거나 더할 때는 페이지 제목을 10번 눌러 운영진 모드로 들어가시면 됩니다.') + '</p>' +
       '<div class="acts"><button type="button" data-act="close">닫기</button><a class="lbtn" href="' + esc(u) + '" target="_blank" rel="noopener">열기 ↗</a><button type="button" class="pri" data-act="copy">링크 복사</button></div></div>';
