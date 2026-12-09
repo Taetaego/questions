@@ -144,7 +144,9 @@ var OWNER = location.hostname.split('.')[0], REPO = location.pathname.split('/')
 var DB = 'https://question-pages-45aae-default-rtdb.asia-southeast1.firebasedatabase.app';
 // 로그인용 Firebase 웹 앱 설정(공개돼도 되는 값. 쓰기 권한은 Firebase 규칙이 내 계정으로만 막는다)
 var CFG = { apiKey: 'AIzaSyCLAnEV3sLkJobklVaiwz13CyHELJRAzSo', authDomain: 'question-pages-45aae.firebaseapp.com', projectId: 'question-pages-45aae', databaseURL: DB };
-var pages = null, projects = {}, reg = { projects: {}, pages: {} }, regErr = '', user = null, fbp = null, arcOpen = false;
+// 관리자 계정 표시용(메일 주소 대신 SHA-256). 화면에 단추를 보일지 말지만 정하고, 실제 쓰기 권한은 Firebase 규칙이 막는다
+var ADMIN_SHA = '687c16290eff44c5ff40dc1c1c9a1eadbb4272743ab2a441e0dfc9e6dd879b49';
+var pages = null, projects = {}, reg = { projects: {}, pages: {} }, regErr = '', user = null, admin = false, fbp = null, arcOpen = false;
 var $ = function (id) { return document.getElementById(id) };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
 function ago(ms) {
@@ -158,6 +160,7 @@ function text(u) { return fetch(u, { cache: 'no-store' }).then(function (r) { if
 function cut(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s }
 function lsGet(k) { try { return localStorage.getItem(k) || '' } catch (e) { return '' } }
 function lsSet(k, v) { try { localStorage.setItem(k, v) } catch (e) {} }
+function lsDel(k) { try { localStorage.removeItem(k) } catch (e) {} }
 
 // ---------- 로그인·쓰기(Firebase) ----------
 function fb() {
@@ -165,7 +168,18 @@ function fb() {
   var base = 'https://www.gstatic.com/firebasejs/10.12.2/';
   fbp = Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-database.js')]).then(function (m) {
     var app = m[0].initializeApp(CFG), auth = m[1].getAuth(app);
-    m[1].onAuthStateChanged(auth, function (u) { user = u; head(); render() });
+    m[1].onAuthStateChanged(auth, function (u) {
+      user = u;
+      (u && u.email && crypto.subtle ? crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.email.toLowerCase())).then(function (b) {
+        return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0') }).join('') === ADMIN_SHA;
+      }) : Promise.resolve(false)).then(function (ok) {
+        admin = ok;
+        // 고객 페이지(질문·요청) 관리자 모드: 두 틀이 이 주소 전체에서 함께 쓰는 qp_admin·rq_admin 칸을 본다(제목 10번 누르기와 같은 칸).
+        // 여기서 내 계정으로 로그인해 두면 그 기기의 고객 페이지는 제목을 누르지 않아도 관리자 화면(2026-12-09 저자 "로그인만 하면 관리자")
+        if (ok) { lsSet('qp_admin', '1'); lsSet('rq_admin', '1') }
+        head(); render();
+      });
+    });
     return { A: m[1], auth: auth, d: m[2], db: m[2].getDatabase(app) };
   });
   fbp.catch(function () { fbp = null });
@@ -181,12 +195,12 @@ function write(obj) {
 }
 function head() {
   $('login').textContent = user ? '로그아웃' : '로그인';
-  $('newp').hidden = !user;
-  $('acct').textContent = user ? (user.email || '') : '';
+  $('newp').hidden = !admin;
+  $('acct').textContent = user ? (admin ? (user.email || '') : '관리 권한 없는 계정') : '';
 }
 $('login').addEventListener('click', function () {
   fb().then(function (f) {
-    if (user) return f.A.signOut(f.auth);
+    if (user) { lsDel('qp_admin'); lsDel('rq_admin'); return f.A.signOut(f.auth) }
     return f.A.signInWithPopup(f.auth, new f.A.GoogleAuthProvider());
   }).catch(function (e) { if (!/popup-closed|cancelled-popup/.test(e && e.code)) $('upd').textContent = '로그인 실패' });
 });
@@ -261,7 +275,7 @@ function has(p, q) { var x = (p.ans || {})[q.id] || {}; return !!(x.answer || x.
 
 function card(p) {
   var h = '<article class="card' + (p.archived ? ' off' : '') + '"><div class="top"><span class="kind">' + (p.kind === 'request' ? '요청' : '질문') + '</span><b>' + esc(p.title) + '</b>' +
-    (user ? '<button type="button" class="mini" data-act="manage" data-n="' + esc(p.name) + '">관리</button>' : '') +
+    (admin ? '<button type="button" class="mini" data-act="manage" data-n="' + esc(p.name) + '">관리</button>' : '') +
     '<a href="' + esc(p.href) + '" target="_blank" rel="noopener">열기 ↗</a></div>';
   if (p.err) return h + '<p class="err">' + esc(p.err) + '</p></article>';
   if (p.kind === 'request') {
@@ -296,13 +310,13 @@ function render() {
     '<div class="tile"><span>답 기다리는 질문</span><b>' + waitQ + '</b><span>' + (waitQ ? '질문 ' + totQ + '개 가운데' : '질문 ' + totQ + '개 모두 답함') + '</span></div>' +
     '<div class="tile"><span>프로젝트 · 페이지</span><b>' + keys.length + ' · ' + live.length + '</b><span>질문 ' + nq + ' · 요청 ' + nr + '</span></div></div>';
   if (regErr) h += '<p class="warn">' + esc(regErr) + '</p>';
-  if (!live.length) h += '<p class="empty">아직 페이지가 없습니다.' + (user ? ' 위 \'새 페이지\'로 만드시면 됩니다.' : '') + '</p>';
+  if (!live.length) h += '<p class="empty">아직 페이지가 없습니다.' + (admin ? ' 위 \'새 페이지\'로 만드시면 됩니다.' : '') + '</p>';
   h += keys.map(function (k) {
     var shut = !!folded()[k];
     return '<section' + (shut ? ' class="shut"' : '') + ' data-k="' + esc(k) + '"><h2><button type="button" class="fold" data-act="fold" data-k="' + esc(k) + '" aria-expanded="' + !shut + '">' +
       '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5l4.5 4.5L11.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
       esc(names[k] || k) + ' <small>페이지 ' + groups[k].length + '개</small></button>' +
-      (user ? '<button type="button" class="mini" data-act="group" data-k="' + esc(k) + '">이름 바꾸기</button>' : '') +
+      (admin ? '<button type="button" class="mini" data-act="group" data-k="' + esc(k) + '">이름 바꾸기</button>' : '') +
       '</h2><div class="grid">' + groups[k].map(card).join('') + '</div></section>';
   }).join('');
   if (arc.length) h += '<details class="arc"' + (arcOpen ? ' open' : '') + '><summary>보관한 페이지 ' + arc.length + '개</summary><div class="grid">' + arc.map(card).join('') + '</div></details>';
