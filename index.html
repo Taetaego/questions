@@ -4,138 +4,152 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>질문·요청 페이지 모음</title>
+<title>질문·요청 장부</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* 모음 페이지(나만 봄). 2026-11-20 저자 "초록색 글래스 느낌", 2026-11-22 저자 시안 A "글래스 스타일로":
-   초록 물빛 배경 + 유리 카드, 맨 위 한눈에 칸 셋, 질문은 둥근 진행 그래프, 요청은 새/하는 중/끝 세 칸.
-   색은 초록 한 계열. 처리할 것이 있을 때만 첫 칸이 진초록으로 바뀐다(끝난 것이 가장 조용). */
-:root { --ink: #0f3d2a; --muted: #3e5a4c; --main: #0f6e43; --glass: rgba(255,255,255,.62); --edge: rgba(255,255,255,.9); --shadow: 0 6px 20px rgba(20,110,70,.10); --r: 18px }
+/* 모음 페이지(나만 봄). 2026-12-09 저자 시안 C '장부' + "요청이랑 질문이랑 바로 식별되게":
+   프로젝트마다 펼친 장 한 장, 페이지는 줄 하나. 색은 초록 한 계열(피드백.md D)이라 질문·요청은 색이 아니라 모양으로 가른다:
+   질문 = 테두리 이름표 + 말풍선 ?, 막대 하나(답 찬 만큼) / 요청 = 칠한 이름표 + 받은편지함, 막대 세 칸(새·하는 중·끝).
+   맨 위 막대 하나가 전체: 새 요청 · 하는 중 · 빈 질문 · 끝난 것. 처리할 것이 있는 장만 왼쪽 띠가 진초록. */
+:root { --ink: #13281e; --muted: #56705f; --main: #0f6e43; --line: #cfdcd4; --row: #e1eae4; --paper: #f7fbf8; --bg: #e4ece7; --edge: #cfdcd4;
+  --s-new: #0f6e43; --s-doing: #4a9e72; --s-wait: #9ccfb2; --s-done: #d3e8db; --tint: #e2f0e7 }
 * { box-sizing: border-box }
-html { background: #e3f5ea }
-body { margin: 0; color: var(--ink); font: 15px/1.5 -apple-system, "Apple SD Gothic Neo", "Pretendard", system-ui, sans-serif; word-break: keep-all; min-height: 100vh;
-  background: radial-gradient(520px 420px at 8% -4%, rgba(74,222,128,.5), transparent 70%), radial-gradient(560px 460px at 96% 38%, rgba(45,212,191,.4), transparent 70%),
-  radial-gradient(480px 420px at 30% 104%, rgba(134,239,172,.6), transparent 70%), linear-gradient(160deg, #d7f5e3 0%, #eefaf3 45%, #dff4ec 100%); background-attachment: fixed }
-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: rgba(255,255,255,.45);
-  -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); border-bottom: 1px solid rgba(255,255,255,.75) }
-.brand { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column }
-.brand small { font-size: 12px; color: var(--muted); letter-spacing: .4px }
-h1 { margin: 0; font-size: 20px; letter-spacing: -.3px }
-.upd { color: var(--muted); font-size: 13px; width: 6.5em; text-align: right; white-space: nowrap; flex: none }
-button { font: inherit; font-size: 14px; min-height: 40px; min-width: 6.5em; padding: 0 14px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(255,255,255,.75); color: var(--ink); cursor: pointer; flex: none }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 24px 24px 48px; display: flex; flex-direction: column; gap: 28px }
-.sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px }
-.tile { padding: 16px 18px; border-radius: var(--r); background: var(--glass); border: 1px solid var(--edge); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px; min-height: 112px; min-width: 0 }
-.tile span { font-size: 13px; color: var(--muted) }
-.tile b { font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums }
-.tile.hot { background: var(--main); border-color: var(--main); color: #fff; box-shadow: 0 10px 28px rgba(15,110,67,.25) }
-.tile.hot span { color: #dff3e8 }
-section { display: flex; flex-direction: column; gap: 12px }
-h2 { margin: 0; font-size: 18px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap }
-h2 small { font-size: 13px; font-weight: 400; color: var(--muted) }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px }
-.card { padding: 18px 20px; border-radius: var(--r); background: var(--glass); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
-  border: 1px solid var(--edge); box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.9); display: flex; flex-direction: column; gap: 12px; min-height: 196px; min-width: 0 }
-.top { display: flex; align-items: center; gap: 10px }
-.kind { font-size: 12px; width: 3.4em; text-align: center; padding: 3px 0; border-radius: 7px; background: rgba(255,255,255,.85); color: #2f4a3c; flex: none }
-.top b { flex: 1 1 auto; font-size: 16px; min-width: 0; overflow-wrap: anywhere }
-.top a { flex: none; font-size: 13px; font-weight: 600; color: var(--main); text-decoration: none; padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(20,128,79,.25); background: rgba(255,255,255,.75); white-space: nowrap }
-.top a:hover { background: #fff }
-.prog { display: flex; align-items: center; gap: 16px }
-.prog svg { flex: none }
-.prog .tx { display: flex; flex-direction: column; gap: 2px; font-size: 14px }
-.muted { color: var(--muted); font-size: 13px }
-.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center }
-.stats div { padding: 10px 0; border-radius: 12px; background: rgba(255,255,255,.6) }
-.stats b { display: block; font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums }
-.stats span { font-size: 12px; color: var(--muted) }
-.stats .on { background: var(--main); color: #fff } .stats .on span { color: #dff3e8 }
-ul { margin: 0; padding: 10px 12px; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; background: rgba(255,255,255,.55); border-radius: 12px }
-li { display: flex; gap: 8px; align-items: baseline }
-li .t { color: var(--muted); white-space: nowrap; min-width: 5.5em }
-li .x { flex: 1 1 auto; overflow-wrap: anywhere }
-.err { color: #8a4b0f; font-size: 13px; margin: 0 }
-.empty { color: var(--muted); font-size: 13px; margin: 0 }
-.foot { color: var(--muted); font-size: 12px; margin: 0 }
-@media (max-width: 640px) {
-  header { padding: 12px 16px; gap: 10px } .upd { display: none } .wrap { padding: 16px 16px 40px; gap: 22px }
-  .sum { gap: 8px } .tile { padding: 12px; min-height: 96px } .tile b { font-size: 26px } .tile span { font-size: 12px }
-  .grid { grid-template-columns: minmax(0, 1fr) } .card { min-height: 0 }
-}
-@media (prefers-reduced-transparency: reduce) { header, .card { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none } }
-/* 불러오는 동안(2026-11-22): 0.15초 안에 다 오면 안 보이고, 늦을 때만 돌이 + 빈 유리 칸이 반짝인다 */
-.loading { animation: ldin .25s .15s both; display: flex; flex-direction: column; gap: 28px }
-.ld-head { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); font-size: 14px }
-/* 진행 중 원호: TaeKit Busy(Sources/TaeKit/Controls.swift)와 같은 움직임 — 1.4초 주기로 머리가 72%까지 뻗고 꼬리가 따라붙으며, 전체는 1.23초에 한 바퀴 */
-.spin { width: 16px; height: 16px; flex: none; animation: spin 1.23s linear infinite; }
-.spin circle { fill: none; stroke: var(--main); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 6 100; animation: arc 1.4s ease-in-out infinite; }
-@keyframes arc { 0% { stroke-dasharray: 6 100; stroke-dashoffset: 0; } 50% { stroke-dasharray: 78 100; stroke-dashoffset: 0; } 100% { stroke-dasharray: 6 100; stroke-dashoffset: -72; } }
-.sk { border-radius: var(--r); border: 1px solid var(--edge); background: linear-gradient(90deg, rgba(255,255,255,.4) 25%, rgba(255,255,255,.85) 50%, rgba(255,255,255,.4) 75%); background-size: 200% 100%; animation: shim 1.3s ease-in-out infinite }
-.sk.t { min-height: 112px } .sk.c { min-height: 196px }
-@media (max-width: 640px) { .sk.t { min-height: 96px } }
+html { background: var(--bg) }
+body { margin: 0; color: var(--ink); background: var(--bg); min-height: 100vh; word-break: keep-all;
+  font: 15px/1.55 "IBM Plex Sans KR", -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif }
+button { font: inherit; font-size: 14px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; flex: none }
+button.pri { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600 }
+button.pri:disabled { opacity: .6; cursor: default }
+button.mini { min-height: 32px; padding: 0 10px; font-size: 13px }
+:focus-visible { outline: 2px solid var(--main); outline-offset: 2px }
+
+.mast { max-width: 1000px; margin: 0 auto; padding: 36px 20px 18px; display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap }
+.ttl { flex: 1 1 260px; min-width: 0 }
+h1 { margin: 0; font: 700 clamp(28px, 5vw, 40px)/1.15 "Gowun Batang", serif; letter-spacing: -.5px }
+.upd { margin: 6px 0 0; color: var(--muted); font-size: 14px; min-height: 1.55em }
+.hb { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.acct { font-size: 12px; color: var(--muted); max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.wrap { max-width: 1000px; margin: 0 auto; padding: 0 20px 56px }
+#app { display: flex; flex-direction: column; gap: 18px }
+
+.total { margin-bottom: 8px }
+.stack { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--s-done) }
+.stack i { display: block; min-width: 0 }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; font-size: 13px; color: var(--muted) }
+.keys span { display: inline-flex; align-items: center; gap: 6px }
+.keys b { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums }
+.keys .hotk { color: var(--ink); font-weight: 600 }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none }
+.s-new { background: var(--s-new) } .s-doing { background: var(--s-doing) } .s-wait { background: var(--s-wait) } .s-done { background: var(--s-done) }
+
+.book { background: var(--paper); border-radius: 6px 22px 22px 6px; border-left: 6px solid var(--s-wait); padding: 18px 26px 8px;
+  box-shadow: 0 1px 0 #c9d8cf, 0 12px 26px -18px rgba(15,61,42,.35) }
+.book.hot { border-left-color: var(--s-new) }
+.book h2 { margin: 0 0 6px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+button.fold { min-height: 40px; padding: 0 6px 0 0; border: 0; background: none; color: inherit; display: inline-flex; align-items: center; gap: 10px; border-radius: 8px;
+  font: 700 24px/1.3 "Gowun Batang", serif; text-align: left }
+button.fold small { font: 400 13px "IBM Plex Sans KR", sans-serif; color: var(--muted) }
+button.fold svg { flex: none; transition: transform .18s }
+.book.shut button.fold svg { transform: rotate(-90deg) }
+.book.shut .rows { display: none }
+.book.shut { padding-bottom: 14px }
+@media (prefers-reduced-motion: reduce) { button.fold svg { transition: none } }
+
+.rows { display: flex; flex-direction: column }
+.row { display: grid; grid-template-columns: 5.6em minmax(0, 2fr) minmax(90px, 1.2fr) 9.5em auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--row) }
+.row.th { padding: 6px 0 8px; border-top: 0; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted) }
+.row.th + .row { border-top: 0 }
+.row.off { opacity: .7 }
+.kd { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 8px 3px 6px; border-radius: 7px; justify-self: start; white-space: nowrap }
+.kd svg { flex: none }
+.kd.q { color: var(--main); border: 1.5px solid var(--main); background: transparent }
+.kd.r { color: #fff; background: var(--main); border: 1.5px solid var(--main) }
+.pg { min-width: 0 }
+.pg b { font-weight: 600; overflow-wrap: anywhere }
+.pg .sub { display: block; font-size: 12px; color: var(--muted) }
+.pg .err { display: block; font-size: 12px; color: #8a4b0f }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; white-space: nowrap }
+.badge.r { color: #fff; background: var(--s-new) }
+.badge.q { color: var(--main); box-shadow: inset 0 0 0 1.5px var(--main) }
+.bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--row) }
+.bar i { display: block; min-width: 0 }
+.bar.q i { background: var(--s-doing) }
+.num { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap }
+.num b { color: var(--ink); font-size: 15px }
+.acts { display: flex; gap: 8px; align-items: center; justify-content: flex-end }
+.acts a { font-size: 13px; font-weight: 600; color: var(--main); text-decoration: none; white-space: nowrap; padding: 6px 2px }
+.acts a:hover { text-decoration: underline }
+.more { grid-column: 2 / -1; margin: -4px 0 0; padding: 8px 12px; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 13px; background: var(--tint); border-radius: 10px }
+.more li { display: flex; gap: 10px; align-items: baseline }
+.more .t { color: var(--muted); white-space: nowrap; min-width: 5em }
+.more .x { flex: 1 1 auto; overflow-wrap: anywhere }
+
+details.arc > summary { cursor: pointer; font-size: 15px; font-weight: 600; color: var(--muted); padding: 6px 0; list-style-position: inside }
+details.arc[open] > summary { margin-bottom: 12px }
+.warn { padding: 12px 14px; border-radius: 12px; background: #fff4e5; color: #6b3a07; font-size: 14px; margin: 0 }
+.empty { color: var(--muted); font-size: 14px; margin: 0 }
+.foot { color: var(--muted); font-size: 12px; margin: 8px 0 0 }
+
+/* 불러오는 동안: 0.15초 안에 다 오면 안 보이고, 늦을 때만 돌이 + 빈 장이 반짝인다 */
+.loading { animation: ldin .25s .15s both; display: flex; flex-direction: column; gap: 18px }
+.ld-head { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px }
+.spin { width: 16px; height: 16px; flex: none; animation: spin 1.23s linear infinite }
+.spin circle { fill: none; stroke: var(--main); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 6 100; animation: arc 1.4s ease-in-out infinite }
+@keyframes arc { 0% { stroke-dasharray: 6 100; stroke-dashoffset: 0 } 50% { stroke-dasharray: 78 100; stroke-dashoffset: 0 } 100% { stroke-dasharray: 6 100; stroke-dashoffset: -72 } }
+.sk { border-radius: 6px 22px 22px 6px; background: linear-gradient(90deg, rgba(255,255,255,.35) 25%, rgba(255,255,255,.8) 50%, rgba(255,255,255,.35) 75%); background-size: 200% 100%; animation: shim 1.3s ease-in-out infinite }
+.sk.s { height: 14px; border-radius: 4px } .sk.b { height: 170px }
 @keyframes ldin { from { opacity: 0 } to { opacity: 1 } }
 @keyframes spin { to { transform: rotate(360deg) } }
 @keyframes shim { from { background-position: 100% 0 } to { background-position: -100% 0 } }
 @media (prefers-reduced-motion: reduce) { .spin, .spin circle, .sk { animation: none } }
-/* 페이지 만들기·묶음 관리(2026-12-09 저자 "페이지 만드는 건 내가 직접"): 로그인한 내 계정에서만 단추가 보이고, Firebase 규칙도 내 계정만 쓰게 막는다 */
-.hb { display: flex; gap: 8px; flex: none }
-button.pri { background: var(--main); border-color: var(--main); color: #fff; font-weight: 600 }
-button.pri:disabled { opacity: .6; cursor: default }
-a.lbtn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(255,255,255,.75); color: var(--ink); text-decoration: none; font-size: 14px; border-color: rgba(15,110,67,.25) }
-button.mini { min-height: 32px; min-width: 0; padding: 0 10px; font-size: 13px; border-radius: 10px }
-.top button.mini { flex: none }
-h2 button.mini { font-weight: 400 }
-.acct { font-size: 12px; color: var(--muted); max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-/* 묶음 접기(2026-12-09 저자 "각 사업체별로 닫고 열 수 있게 아래 화살표"): 접은 묶음은 그 기기에 기억 */
-button.fold { min-width: 0; min-height: 36px; padding: 0 6px 0 0; border: 0; background: none; color: inherit; font-size: 18px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px }
-button.fold small { font-size: 13px; font-weight: 400; color: var(--muted) }
-button.fold svg { flex: none; transition: transform .18s }
-section.shut button.fold svg { transform: rotate(-90deg) }
-section.shut > .grid { display: none }
-@media (prefers-reduced-motion: reduce) { button.fold svg { transition: none } }
-details.arc > summary { cursor: pointer; font-size: 15px; font-weight: 600; color: var(--muted); padding: 4px 0; list-style-position: inside }
-details.arc[open] > summary { margin-bottom: 12px }
-.card.off { opacity: .72 }
+
+/* 창(새 페이지·관리·묶음 이름) */
 dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid var(--edge); border-radius: 20px; color: var(--ink);
   background: #fbfefc; box-shadow: 0 24px 60px rgba(15,61,42,.25) }
 dialog::backdrop { background: rgba(15,61,42,.28); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px) }
 .dl { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px 22px }
 .dh { display: flex; align-items: center; gap: 10px }
-.dh h3 { flex: 1 1 auto; margin: 0; font-size: 18px }
-.dh .x { min-width: 40px; width: 40px; padding: 0; font-size: 16px }
+.dh h3 { flex: 1 1 auto; margin: 0; font: 700 20px/1.3 "Gowun Batang", serif }
+.dh .x { width: 40px; padding: 0; font-size: 16px }
 .f { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600 }
 .f small, .hint { font-weight: 400; font-size: 12px; color: var(--muted) }
 input[type=text], select, textarea { font: inherit; font-size: 15px; font-weight: 400; color: var(--ink); width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 12px;
   border: 1px solid rgba(15,110,67,.28); background: #fff }
 textarea { min-height: 150px; resize: vertical; line-height: 1.5 }
-input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--main); outline-offset: 2px }
 .kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border: 0; margin: 0; padding: 0 }
 .kinds legend { font-size: 14px; font-weight: 600; padding: 0; margin-bottom: 6px }
 .kinds label { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(15,110,67,.25); background: #fff; cursor: pointer; font-size: 14px }
 .kinds label small { color: var(--muted); font-size: 12px }
 .kinds input { position: absolute; opacity: 0; pointer-events: none }
-.kinds label:has(input:checked) { border-color: var(--main); background: #e6f4ec; box-shadow: inset 0 0 0 1px var(--main) }
+.kinds label:has(input:checked) { border-color: var(--main); background: var(--tint); box-shadow: inset 0 0 0 1px var(--main) }
 .kinds label:has(input:focus-visible) { outline: 2px solid var(--main); outline-offset: 2px }
 .chk { display: flex; gap: 8px; align-items: flex-start; font-size: 14px }
 .chk input { margin-top: 4px; width: 16px; height: 16px; accent-color: var(--main) }
 .prev { margin: 0; font-size: 13px; color: var(--muted); min-height: 1.5em }
-.acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap }
+.dl .acts { flex-wrap: wrap }
 .ferr { color: #8a4b0f; font-size: 13px; margin: 0; min-height: 1.5em }
-.done { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: #e6f4ec }
+.done { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: var(--tint) }
 .done input { font-size: 14px }
-.warn { padding: 12px 14px; border-radius: 12px; background: #fff4e5; color: #6b3a07; font-size: 14px; margin: 0 }
+a.lbtn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); text-decoration: none; font-size: 14px }
 [hidden] { display: none !important }
-@media (max-width: 640px) {
-  .hb { gap: 6px } .hb button { min-width: 0; min-height: 36px; padding: 0 10px; font-size: 13px } .acct { display: none }
-  .brand small { display: none } h1 { font-size: 17px }
+
+@media (max-width: 680px) {
+  .mast { padding: 22px 16px 14px } .wrap { padding: 0 12px 44px } .acct { display: none } .hb button { padding: 0 11px; font-size: 13px; min-height: 38px }
+  .book { padding: 14px 16px 6px } button.fold { font-size: 21px }
+  .row.th { display: none }
+  .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kd acts" "pg pg" "bar num"; gap: 8px 12px }
+  .row > .kd { grid-area: kd } .row > .pg { grid-area: pg } .row > .bar { grid-area: bar } .row > .num { grid-area: num } .row > .acts { grid-area: acts }
+  .more { grid-column: 1 / -1 }
   .dl { padding: 16px } .kinds { grid-template-columns: minmax(0, 1fr) }
 }
 </style>
 </head>
 <body>
-<header><div class="brand"><small>고객 창구</small><h1>질문·요청 페이지 모음</h1></div><span class="upd" id="upd">불러오는 중…</span>
-  <div class="hb"><span class="acct" id="acct"></span><button id="login" type="button">로그인</button><button id="newp" type="button" class="pri" hidden>새 페이지</button><button id="again" type="button">새로 보기</button></div></header>
+<header class="mast"><div class="ttl"><h1>질문·요청 장부</h1><p class="upd" id="upd">불러오는 중…</p></div>
+  <div class="hb"><span class="acct" id="acct"></span><button id="login" type="button">로그인</button><button id="again" type="button">새로 보기</button><button id="newp" type="button" class="pri" hidden>새 페이지</button></div></header>
 <div class="wrap">
-  <div id="app"><div class="loading" role="status" aria-live="polite"><div class="sum"><div class="sk t ld-head"><svg class="spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" pathLength="100"/></svg>불러오는 중…</div><div class="sk t"></div><div class="sk t"></div></div><div class="grid"><div class="sk c"></div><div class="sk c"></div></div></div></div>
+  <div id="app"><div class="loading" role="status" aria-live="polite"><div class="ld-head"><svg class="spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" pathLength="100"/></svg>불러오는 중…</div><div class="sk s"></div><div class="sk b"></div><div class="sk b"></div></div></div>
 </div>
 <dialog id="dlg" aria-labelledby="dlt"></dialog>
 <script>
@@ -273,57 +287,79 @@ function hoursText(h) {
 function reqCount(p) { var c = { new: 0, doing: 0, done: 0 }; Object.keys(p.reqs || {}).forEach(function (k) { var s = (p.reqs[k] || {}).status || 'new'; c[s] = (c[s] || 0) + 1 }); return c }
 function has(p, q) { var x = (p.ans || {})[q.id] || {}; return !!(x.answer || x.files) }
 
-function card(p) {
-  var h = '<article class="card' + (p.archived ? ' off' : '') + '"><div class="top"><span class="kind">' + (p.kind === 'request' ? '요청' : '질문') + '</span><b>' + esc(p.title) + '</b>' +
-    (admin ? '<button type="button" class="mini" data-act="manage" data-n="' + esc(p.name) + '">관리</button>' : '') +
+// 질문·요청을 색 없이 가르는 이름표(아이콘 + 글자). 질문 = 테두리, 요청 = 칠함
+var IC_Q = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 13 11.5H7.5L4.5 14v-2.5H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.6 5.6a1.5 1.5 0 1 1 2 1.4c-.4.2-.6.5-.6.9v.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="9.6" r=".8" fill="currentColor"/></svg>';
+var IC_R = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 9.2 3.6 3.4A1.2 1.2 0 0 1 4.7 2.6h6.6a1.2 1.2 0 0 1 1.1.8l1.8 5.8v3.4a1.2 1.2 0 0 1-1.2 1.2H3a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M1.8 9.2h3.6l1 1.6h3.2l1-1.6h3.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+var CHEV = '<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5l4.5 4.5L11.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function qDone(p) { return (p.qs || []).filter(function (q) { return has(p, q) }).length }
+function work(p) { return p.kind === 'request' ? reqCount(p).new : (p.qs || []).length - qDone(p) }
+
+function row(p) {
+  var isR = p.kind === 'request';
+  var h = '<div class="row' + (p.archived ? ' off' : '') + '">' +
+    (isR ? '<span class="kd r">' + IC_R + '요청</span>' : '<span class="kd q">' + IC_Q + '질문</span>');
+  var acts = '<div class="acts">' + (admin ? '<button type="button" class="mini" data-act="manage" data-n="' + esc(p.name) + '">관리</button>' : '') +
     '<a href="' + esc(p.href) + '" target="_blank" rel="noopener">열기 ↗</a></div>';
-  if (p.err) return h + '<p class="err">' + esc(p.err) + '</p></article>';
-  if (p.kind === 'request') {
-    var c = reqCount(p);
-    h += '<div class="stats"><div class="' + (c.new ? 'on' : '') + '"><b>' + c.new + '</b><span>새 요청</span></div><div><b>' + c.doing + '</b><span>하는 중</span></div><div><b>' + c.done + '</b><span>끝</span></div></div>';
-    var open = Object.keys(p.reqs || {}).map(function (k) { return p.reqs[k] }).filter(function (r) { return r && r.status !== 'done' }).sort(function (a, b) { return (b.at || 0) - (a.at || 0) }).slice(0, 3);
-    if (open.length) h += '<ul>' + open.map(function (r) { return '<li><span class="t">' + esc(ago(r.at)) + '</span><span class="x">' + esc(cut(r.text, 60)) + '</span></li>' }).join('') + '</ul>';
-    var s = p.set || {};
-    h += '<span class="muted">' + esc([period(s.until), hoursText(s.hours)].filter(Boolean).join(' · ')) + '</span>';
-    return h + '</article>';
+  if (p.err) return h + '<div class="pg"><b>' + esc(p.title) + '</b><span class="err">' + esc(p.err) + '</span></div><div></div><div></div>' + acts + '</div>';
+  if (isR) {
+    var c = reqCount(p), all = c.new + c.doing + c.done, s = p.set || {}, pct = function (n) { return all ? (n / all * 100).toFixed(2) + '%' : '0' };
+    var open = Object.keys(p.reqs || {}).map(function (k) { return p.reqs[k] }).filter(function (r) { return r && r.status !== 'done' }).sort(function (a, b) { return (b.at || 0) - (a.at || 0) });
+    var last = Object.keys(p.reqs || {}).map(function (k) { return (p.reqs[k] || {}).at || 0 }).sort(function (a, b) { return b - a })[0];
+    var sub = [period(s.until), hoursText(s.hours)].filter(Boolean).join(', ') || (last ? '마지막 요청 ' + ago(last) : '아직 요청 없음');
+    h += '<div class="pg"><b>' + esc(p.title) + '</b>' + (c.new ? '<span class="badge r">새 ' + c.new + '</span>' : '') + '<span class="sub">' + esc(sub) + '</span></div>' +
+      '<div class="bar" aria-hidden="true"><i class="s-new" style="width:' + pct(c.new) + '"></i><i class="s-doing" style="width:' + pct(c.doing) + '"></i><i class="s-done" style="width:' + pct(c.done) + '"></i></div>' +
+      '<div class="num">새 <b>' + c.new + '</b>, 하는 중 <b>' + c.doing + '</b>, 끝 <b>' + c.done + '</b></div>' + acts;
+    if (open.length) h += '<ul class="more">' + open.slice(0, 3).map(function (r) { return '<li><span class="t">' + esc((r.status === 'doing' ? '하는 중 ' : '') + ago(r.at)) + '</span><span class="x">' + esc(cut(r.text, 70)) + '</span></li>' }).join('') +
+      (open.length > 3 ? '<li><span class="t"></span><span class="x">외 ' + (open.length - 3) + '건</span></li>' : '') + '</ul>';
+    return h + '</div>';
   }
-  var qs = p.qs || [], n = qs.filter(function (q) { return has(p, q) }).length, tot = qs.length;
-  var last = qs.filter(function (q) { return has(p, q) }).map(function (q) { return (p.ans[q.id] || {}).at || 0 }).sort().pop();
-  h += '<div class="prog">' + ring(n, tot) + '<div class="tx"><span><b>' + n + '</b>/' + tot + ' 답 · ' + (n === tot && tot ? '✓ 다 참' : (tot - n) + '개 남음') + '</span>' + (last ? '<span class="muted">마지막 답 ' + esc(ago(last)) + '</span>' : '<span class="muted">아직 답 없음</span>') + '</div></div>';
-  var left = qs.filter(function (q) { return !has(p, q) }).slice(0, 3);
-  if (left.length) h += '<ul>' + left.map(function (q) { return '<li><span class="t">' + esc(q.id) + ' 빈칸</span><span class="x">' + esc(cut(q.q, 50)) + '</span></li>' }).join('') + '</ul>';
-  return h + '</article>';
+  var qs = p.qs || [], n = qDone(p), tot = qs.length, left = qs.filter(function (q) { return !has(p, q) });
+  var lastA = qs.filter(function (q) { return has(p, q) }).map(function (q) { return (p.ans[q.id] || {}).at || 0 }).sort(function (a, b) { return b - a })[0];
+  h += '<div class="pg"><b>' + esc(p.title) + '</b>' + (tot && left.length ? '<span class="badge q">빈칸 ' + left.length + '</span>' : '') +
+    '<span class="sub">' + esc(!tot ? '질문 없음' : n === tot ? '다 참, 마지막 답 ' + ago(lastA) : lastA ? '마지막 답 ' + ago(lastA) : '아직 답 없음') + '</span></div>' +
+    '<div class="bar q" aria-hidden="true"><i style="width:' + (tot ? (n / tot * 100).toFixed(2) : 0) + '%"></i></div>' +
+    '<div class="num"><b>' + n + '</b> / ' + tot + ' 답</div>' + acts;
+  if (left.length && left.length < tot) h += '<ul class="more">' + left.slice(0, 3).map(function (q) { return '<li><span class="t">' + esc(q.id) + ' 빈칸</span><span class="x">' + esc(cut(q.q, 70)) + '</span></li>' }).join('') +
+    (left.length > 3 ? '<li><span class="t"></span><span class="x">외 ' + (left.length - 3) + '개</span></li>' : '') + '</ul>';
+  return h + '</div>';
+}
+var TH = '<div class="row th" aria-hidden="true"><span>종류</span><span>페이지</span><span>진행</span><span>숫자</span><span></span></div>';
+
+function book(k, list, label, foldable) {
+  var shut = foldable && !!folded()[k], hot = list.some(function (p) { return !p.archived && work(p) > 0 });
+  var head = foldable
+    ? '<button type="button" class="fold" data-act="fold" data-k="' + esc(k) + '" aria-expanded="' + !shut + '">' + CHEV + esc(label) + ' <small>페이지 ' + list.length + '개</small></button>' +
+      (admin ? '<button type="button" class="mini" data-act="group" data-k="' + esc(k) + '">이름 바꾸기</button>' : '')
+    : '';
+  return '<section class="book' + (hot ? ' hot' : '') + (shut ? ' shut' : '') + '" data-k="' + esc(k) + '">' + (head ? '<h2>' + head + '</h2>' : '') +
+    '<div class="rows">' + TH + list.map(row).join('') + '</div></section>';
 }
 
 function render() {
   if (!pages) return;
   var live = pages.filter(function (p) { return !p.archived }), arc = pages.filter(function (p) { return p.archived });
-  var groups = {}, names = labels(), newReq = 0, newPages = 0, waitQ = 0, totQ = 0, nq = 0, nr = 0;
+  var groups = {}, names = labels(), t = { new: 0, doing: 0, done: 0, wait: 0, ans: 0 };
   live.forEach(function (p) {
     (groups[p.group] = groups[p.group] || []).push(p);
-    if (p.kind === 'request') { nr++; var c = reqCount(p); newReq += c.new; if (c.new) newPages++ }
-    else { nq++; var t = (p.qs || []).length, n = (p.qs || []).filter(function (q) { return has(p, q) }).length; totQ += t; waitQ += t - n }
+    if (p.kind === 'request') { var c = reqCount(p); t.new += c.new; t.doing += c.doing; t.done += c.done }
+    else { var n = qDone(p); t.ans += n; t.wait += (p.qs || []).length - n }
   });
-  var keys = Object.keys(groups).sort();
-  var h = '<div class="sum">' +
-    '<div class="tile' + (newReq ? ' hot' : '') + '"><span>처리 안 된 새 요청</span><b>' + newReq + '</b><span>' + (newReq ? '요청 페이지 ' + newPages + '곳' : '✓ 모두 처리함') + '</span></div>' +
-    '<div class="tile"><span>답 기다리는 질문</span><b>' + waitQ + '</b><span>' + (waitQ ? '질문 ' + totQ + '개 가운데' : '질문 ' + totQ + '개 모두 답함') + '</span></div>' +
-    '<div class="tile"><span>프로젝트 · 페이지</span><b>' + keys.length + ' · ' + live.length + '</b><span>질문 ' + nq + ' · 요청 ' + nr + '</span></div></div>';
+  var keys = Object.keys(groups).sort(function (a, b) {   // 처리할 것이 있는 묶음을 위로, 나머지는 이름 순
+    var wa = groups[a].some(function (p) { return work(p) > 0 }), wb = groups[b].some(function (p) { return work(p) > 0 });
+    return wa === wb ? String(names[a] || a).localeCompare(String(names[b] || b), 'ko') : (wa ? -1 : 1);
+  });
+  var sum = t.new + t.doing + t.wait + t.done + t.ans, w = function (n) { return sum ? (n / sum * 100).toFixed(2) + '%' : '0' };
+  var h = '<div class="total"><div class="stack" aria-hidden="true"><i class="s-new" style="width:' + w(t.new) + '"></i><i class="s-doing" style="width:' + w(t.doing) + '"></i><i class="s-wait" style="width:' + w(t.wait) + '"></i><i class="s-done" style="width:' + w(t.done + t.ans) + '"></i></div>' +
+    '<div class="keys"><span class="' + (t.new ? 'hotk' : '') + '"><i class="sw s-new"></i>새 요청 <b>' + t.new + '</b></span><span><i class="sw s-doing"></i>하는 중 <b>' + t.doing + '</b></span>' +
+    '<span class="' + (t.wait ? 'hotk' : '') + '"><i class="sw s-wait"></i>빈 질문 <b>' + t.wait + '</b></span><span><i class="sw s-done"></i>끝낸 요청 <b>' + t.done + '</b></span><span>받은 답 <b>' + t.ans + '</b></span>' +
+    '<span>프로젝트 <b>' + keys.length + '</b></span><span>페이지 <b>' + live.length + '</b></span></div></div>';
   if (regErr) h += '<p class="warn">' + esc(regErr) + '</p>';
   if (!live.length) h += '<p class="empty">아직 페이지가 없습니다.' + (admin ? ' 위 \'새 페이지\'로 만드시면 됩니다.' : '') + '</p>';
-  h += keys.map(function (k) {
-    var shut = !!folded()[k];
-    return '<section' + (shut ? ' class="shut"' : '') + ' data-k="' + esc(k) + '"><h2><button type="button" class="fold" data-act="fold" data-k="' + esc(k) + '" aria-expanded="' + !shut + '">' +
-      '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5l4.5 4.5L11.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-      esc(names[k] || k) + ' <small>페이지 ' + groups[k].length + '개</small></button>' +
-      (admin ? '<button type="button" class="mini" data-act="group" data-k="' + esc(k) + '">이름 바꾸기</button>' : '') +
-      '</h2><div class="grid">' + groups[k].map(card).join('') + '</div></section>';
-  }).join('');
-  if (arc.length) h += '<details class="arc"' + (arcOpen ? ' open' : '') + '><summary>보관한 페이지 ' + arc.length + '개</summary><div class="grid">' + arc.map(card).join('') + '</div></details>';
+  h += keys.map(function (k) { return book(k, groups[k], names[k] || k, true) }).join('');
+  if (arc.length) h += '<details class="arc"' + (arcOpen ? ' open' : '') + '><summary>보관한 페이지 ' + arc.length + '개</summary>' + book('__arc', arc, '', false) + '</details>';
   h += '<p class="foot">1분마다 저절로 새로 읽습니다. 페이지 목록은 projects.json과 Firebase registry, 답·요청은 Firebase에서 읽습니다.</p>';
-  $('app').style.cssText = 'display:flex;flex-direction:column;gap:28px';
   $('app').innerHTML = h;
-  var d = new Date(); $('upd').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ' 기준';
+  var d = new Date(); $('upd').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ' 기준, 1분마다 새로 읽음';
 }
 $('app').addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('arc')) arcOpen = e.target.open }, true);
 
