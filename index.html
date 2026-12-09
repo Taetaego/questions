@@ -76,18 +76,68 @@ li .x { flex: 1 1 auto; overflow-wrap: anywhere }
 @keyframes spin { to { transform: rotate(360deg) } }
 @keyframes shim { from { background-position: 100% 0 } to { background-position: -100% 0 } }
 @media (prefers-reduced-motion: reduce) { .spin, .spin circle, .sk { animation: none } }
+/* 페이지 만들기·묶음 관리(2026-12-09 저자 "페이지 만드는 건 내가 직접"): 로그인한 내 계정에서만 단추가 보이고, Firebase 규칙도 내 계정만 쓰게 막는다 */
+.hb { display: flex; gap: 8px; flex: none }
+button.pri { background: var(--main); border-color: var(--main); color: #fff; font-weight: 600 }
+button.pri:disabled { opacity: .6; cursor: default }
+a.lbtn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(255,255,255,.75); color: var(--ink); text-decoration: none; font-size: 14px; border-color: rgba(15,110,67,.25) }
+button.mini { min-height: 32px; min-width: 0; padding: 0 10px; font-size: 13px; border-radius: 10px }
+.top button.mini { flex: none }
+h2 button.mini { font-weight: 400 }
+.acct { font-size: 12px; color: var(--muted); max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+details.arc > summary { cursor: pointer; font-size: 15px; font-weight: 600; color: var(--muted); padding: 4px 0; list-style-position: inside }
+details.arc[open] > summary { margin-bottom: 12px }
+.card.off { opacity: .72 }
+dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid var(--edge); border-radius: 20px; color: var(--ink);
+  background: #fbfefc; box-shadow: 0 24px 60px rgba(15,61,42,.25) }
+dialog::backdrop { background: rgba(15,61,42,.28); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px) }
+.dl { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px 22px }
+.dh { display: flex; align-items: center; gap: 10px }
+.dh h3 { flex: 1 1 auto; margin: 0; font-size: 18px }
+.dh .x { min-width: 40px; width: 40px; padding: 0; font-size: 16px }
+.f { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600 }
+.f small, .hint { font-weight: 400; font-size: 12px; color: var(--muted) }
+input[type=text], select, textarea { font: inherit; font-size: 15px; font-weight: 400; color: var(--ink); width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 12px;
+  border: 1px solid rgba(15,110,67,.28); background: #fff }
+textarea { min-height: 150px; resize: vertical; line-height: 1.5 }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--main); outline-offset: 2px }
+.kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border: 0; margin: 0; padding: 0 }
+.kinds legend { font-size: 14px; font-weight: 600; padding: 0; margin-bottom: 6px }
+.kinds label { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(15,110,67,.25); background: #fff; cursor: pointer; font-size: 14px }
+.kinds label small { color: var(--muted); font-size: 12px }
+.kinds input { position: absolute; opacity: 0; pointer-events: none }
+.kinds label:has(input:checked) { border-color: var(--main); background: #e6f4ec; box-shadow: inset 0 0 0 1px var(--main) }
+.kinds label:has(input:focus-visible) { outline: 2px solid var(--main); outline-offset: 2px }
+.chk { display: flex; gap: 8px; align-items: flex-start; font-size: 14px }
+.chk input { margin-top: 4px; width: 16px; height: 16px; accent-color: var(--main) }
+.prev { margin: 0; font-size: 13px; color: var(--muted); min-height: 1.5em }
+.acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap }
+.ferr { color: #8a4b0f; font-size: 13px; margin: 0; min-height: 1.5em }
+.done { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: #e6f4ec }
+.done input { font-size: 14px }
+.warn { padding: 12px 14px; border-radius: 12px; background: #fff4e5; color: #6b3a07; font-size: 14px; margin: 0 }
+[hidden] { display: none !important }
+@media (max-width: 640px) {
+  .hb { gap: 6px } .hb button { min-width: 0; min-height: 36px; padding: 0 10px; font-size: 13px } .acct { display: none }
+  .brand small { display: none } h1 { font-size: 17px }
+  .dl { padding: 16px } .kinds { grid-template-columns: minmax(0, 1fr) }
+}
 </style>
 </head>
 <body>
-<header><div class="brand"><small>고객 창구</small><h1>질문·요청 페이지 모음</h1></div><span class="upd" id="upd">불러오는 중…</span><button id="again" type="button">새로 보기</button></header>
+<header><div class="brand"><small>고객 창구</small><h1>질문·요청 페이지 모음</h1></div><span class="upd" id="upd">불러오는 중…</span>
+  <div class="hb"><span class="acct" id="acct"></span><button id="login" type="button">로그인</button><button id="newp" type="button" class="pri" hidden>새 페이지</button><button id="again" type="button">새로 보기</button></div></header>
 <div class="wrap">
   <div id="app"><div class="loading" role="status" aria-live="polite"><div class="sum"><div class="sk t ld-head"><svg class="spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" pathLength="100"/></svg>불러오는 중…</div><div class="sk t"></div><div class="sk t"></div></div><div class="grid"><div class="sk c"></div><div class="sk c"></div></div></div></div>
 </div>
+<dialog id="dlg" aria-labelledby="dlt"></dialog>
 <script>
 // 저장소 주소는 이 페이지 주소에서 읽는다(<계정>.github.io/<저장소>/)
 var OWNER = location.hostname.split('.')[0], REPO = location.pathname.split('/')[1] || 'questions';
 var DB = 'https://question-pages-45aae-default-rtdb.asia-southeast1.firebasedatabase.app';
-var pages = null, projects = {};
+// 로그인용 Firebase 웹 앱 설정(공개돼도 되는 값. 쓰기 권한은 Firebase 규칙이 내 계정으로만 막는다)
+var CFG = { apiKey: 'AIzaSyCLAnEV3sLkJobklVaiwz13CyHELJRAzSo', authDomain: 'question-pages-45aae.firebaseapp.com', projectId: 'question-pages-45aae', databaseURL: DB };
+var pages = null, projects = {}, reg = { projects: {}, pages: {} }, regErr = '', user = null, fbp = null, arcOpen = false;
 var $ = function (id) { return document.getElementById(id) };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
 function ago(ms) {
@@ -99,41 +149,88 @@ function ago(ms) {
 function get(u) { return fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json() }) }
 function text(u) { return fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text() }) }
 function cut(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s }
+function lsGet(k) { try { return localStorage.getItem(k) || '' } catch (e) { return '' } }
+function lsSet(k, v) { try { localStorage.setItem(k, v) } catch (e) {} }
 
-// 페이지 목록은 projects.json 의 pages(새 질문 페이지.sh 가 만들 때 적음). 비었을 때만 GitHub 폴더 목록(1시간 60번 제한)을 읽는다.
-// 페이지마다 index.html(제목·종류)과 Firebase(답·질문 고친 판·요청)를 한꺼번에 받고, 다 오면 한 번에 그린다(2026-11-22 저자 "계단식으로 로딩됨").
+// ---------- 로그인·쓰기(Firebase) ----------
+function fb() {
+  if (fbp) return fbp;
+  var base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  fbp = Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-database.js')]).then(function (m) {
+    var app = m[0].initializeApp(CFG), auth = m[1].getAuth(app);
+    m[1].onAuthStateChanged(auth, function (u) { user = u; head(); render() });
+    return { A: m[1], auth: auth, d: m[2], db: m[2].getDatabase(app) };
+  });
+  fbp.catch(function () { fbp = null });
+  return fbp;
+}
+// 여러 칸을 한 번에(전부 되거나 전부 안 됨). 값이 null이면 그 칸을 지운다
+function write(obj) {
+  return fb().then(function (f) { return f.d.update(f.d.ref(f.db), obj) }).catch(function (e) {
+    var c = String(e && (e.code || e.message) || e);
+    if (/PERMISSION_DENIED|permission/i.test(c)) throw new Error('이 계정(' + (user && user.email || '로그인 안 됨') + ')에는 바꿀 권한이 없습니다');
+    throw new Error('저장하지 못했습니다: ' + c);
+  });
+}
+function head() {
+  $('login').textContent = user ? '로그아웃' : '로그인';
+  $('newp').hidden = !user;
+  $('acct').textContent = user ? (user.email || '') : '';
+}
+$('login').addEventListener('click', function () {
+  fb().then(function (f) {
+    if (user) return f.A.signOut(f.auth);
+    return f.A.signInWithPopup(f.auth, new f.A.GoogleAuthProvider());
+  }).catch(function (e) { if (!/popup-closed|cancelled-popup/.test(e && e.code)) $('upd').textContent = '로그인 실패' });
+});
+
+// ---------- 읽기 ----------
+// 페이지 목록 = projects.json 의 pages(새 질문 페이지.sh 로 만든 예전 폴더 페이지) + Firebase registry/pages(여기서 만든 페이지, p/?<이름>).
+// registry 에 legacy:true 로 적힌 것은 예전 폴더 페이지의 묶음 옮기기·보관만 덮어쓴 것.
+// 페이지마다 Firebase(답·질문 고친 판·요청)를 한꺼번에 받고, 다 오면 한 번에 그린다(2026-11-22 저자 "계단식으로 로딩됨").
 function loadPages() {
-  return get('projects.json').catch(function () { return {} }).then(function (pj) {
-    projects = pj || {};
-    var dirs = Object.keys(projects.pages || {});
+  return Promise.all([
+    get('projects.json').catch(function () { return {} }),
+    get(DB + '/registry.json').then(function (r) { regErr = ''; return r }).catch(function (e) { regErr = '여기서 만든 페이지 목록을 읽지 못했습니다(' + e.message + ')'; return null })
+  ]).then(function (r) {
+    projects = r[0] || {};
+    if (r[1] || !regErr) { reg = r[1] || {}; reg.projects = reg.projects || {}; reg.pages = reg.pages || {} }
+    var seen = {}, dirs = Object.keys(projects.pages || {}).concat(Object.keys(reg.pages)).filter(function (n) { return seen[n] ? false : (seen[n] = 1) });
     if (dirs.length) return dirs;
     return get('https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/').then(function (l) {
-      return l.filter(function (f) { return f.type === 'dir' && f.name[0] !== '.' }).map(function (f) { return f.name });
+      return l.filter(function (f) { return f.type === 'dir' && f.name[0] !== '.' && f.name !== 'p' }).map(function (f) { return f.name });
     }).catch(function () { return [] });
   }).then(function (dirs) { return Promise.all(dirs.map(loadOne)) }).then(function (list) { pages = list.filter(Boolean) });
 }
 
 function loadOne(name) {
-  var base = DB + '/pages/' + name, p = { name: name, err: '' };
+  var meta = reg.pages[name] || null, fresh = !!(meta && !meta.legacy);
+  var base = DB + '/pages/' + name, p = { name: name, err: '', meta: meta, fresh: fresh, href: fresh ? 'p/?' + name : name + '/',
+    group: (meta && meta.group) || name.split('-')[0], archived: !!(meta && meta.archived) };
   var bad = function (e) { p.err = '못 읽음(' + e.message + ')'; return null };
   return Promise.all([
-    text(name + '/index.html').catch(function () { return null }),
+    fresh ? null : text(name + '/index.html').catch(function () { return null }),
     get(base + '/answers.json').catch(bad),
     get(base + '/qset/json.json').catch(function () { return null }),
     get(base + '/requests.json').catch(bad),
-    get(name + '/questions.json').catch(function () { return null }),
+    fresh ? null : get(name + '/questions.json').catch(function () { return null }),
     get(base + '/settings.json').catch(function () { return null })
   ]).then(function (r) {
-    if (r[0] == null) return null;
-    var t = (r[0].match(/var TITLE = '((?:[^'\\]|\\.)*)'/) || [])[1] || name;
-    p.title = t.replace(/\\(.)/g, '$1'); p.kind = (r[0].match(/var KIND = '(\w+)'/) || [])[1] || 'question';
+    if (fresh) { p.title = meta.title || name; p.kind = meta.kind === 'request' ? 'request' : 'question' }
+    else {
+      if (r[0] == null) return null;
+      var t = (r[0].match(/var TITLE = '((?:[^'\\]|\\.)*)'/) || [])[1] || name;
+      p.title = t.replace(/\\(.)/g, '$1'); p.kind = (r[0].match(/var KIND = '(\w+)'/) || [])[1] || 'question';
+    }
     if (p.kind === 'request') { p.reqs = r[3] || {}; p.set = r[5] || {}; return p }
     var qs = null; try { qs = r[2] ? JSON.parse(r[2]).questions : null } catch (e) {}
     p.qs = qs || (r[4] && r[4].questions) || []; p.ans = r[1] || {};
     return p;
   });
 }
+function labels() { var o = {}, a = projects.projects || {}, b = reg.projects || {}; Object.keys(a).forEach(function (k) { o[k] = a[k] }); Object.keys(b).forEach(function (k) { o[k] = b[k] }); return o }
 
+// ---------- 그리기 ----------
 function ring(n, tot) {
   var c = 2 * Math.PI * 26, f = tot ? n / tot : 0;
   return '<svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="답 ' + Math.round(f * 100) + '%"><circle cx="32" cy="32" r="26" fill="none" stroke="rgba(16,122,80,.14)" stroke-width="8"/>' +
@@ -155,7 +252,9 @@ function reqCount(p) { var c = { new: 0, doing: 0, done: 0 }; Object.keys(p.reqs
 function has(p, q) { var x = (p.ans || {})[q.id] || {}; return !!(x.answer || x.files) }
 
 function card(p) {
-  var h = '<article class="card"><div class="top"><span class="kind">' + (p.kind === 'request' ? '요청' : '질문') + '</span><b>' + esc(p.title) + '</b><a href="' + esc(p.name) + '/" target="_blank" rel="noopener">열기 ↗</a></div>';
+  var h = '<article class="card' + (p.archived ? ' off' : '') + '"><div class="top"><span class="kind">' + (p.kind === 'request' ? '요청' : '질문') + '</span><b>' + esc(p.title) + '</b>' +
+    (user ? '<button type="button" class="mini" data-act="manage" data-n="' + esc(p.name) + '">관리</button>' : '') +
+    '<a href="' + esc(p.href) + '" target="_blank" rel="noopener">열기 ↗</a></div>';
   if (p.err) return h + '<p class="err">' + esc(p.err) + '</p></article>';
   if (p.kind === 'request') {
     var c = reqCount(p);
@@ -176,10 +275,10 @@ function card(p) {
 
 function render() {
   if (!pages) return;
-  if (!pages.length) { $('app').innerHTML = '<p class="empty">아직 페이지가 없습니다.</p>'; return }
-  var groups = {}, names = projects.projects || {}, newReq = 0, newPages = 0, waitQ = 0, totQ = 0, nq = 0, nr = 0;
-  pages.forEach(function (p) {
-    var k = p.name.split('-')[0]; (groups[k] = groups[k] || []).push(p);
+  var live = pages.filter(function (p) { return !p.archived }), arc = pages.filter(function (p) { return p.archived });
+  var groups = {}, names = labels(), newReq = 0, newPages = 0, waitQ = 0, totQ = 0, nq = 0, nr = 0;
+  live.forEach(function (p) {
+    (groups[p.group] = groups[p.group] || []).push(p);
     if (p.kind === 'request') { nr++; var c = reqCount(p); newReq += c.new; if (c.new) newPages++ }
     else { nq++; var t = (p.qs || []).length, n = (p.qs || []).filter(function (q) { return has(p, q) }).length; totQ += t; waitQ += t - n }
   });
@@ -187,18 +286,237 @@ function render() {
   var h = '<div class="sum">' +
     '<div class="tile' + (newReq ? ' hot' : '') + '"><span>처리 안 된 새 요청</span><b>' + newReq + '</b><span>' + (newReq ? '요청 페이지 ' + newPages + '곳' : '✓ 모두 처리함') + '</span></div>' +
     '<div class="tile"><span>답 기다리는 질문</span><b>' + waitQ + '</b><span>' + (waitQ ? '질문 ' + totQ + '개 가운데' : '질문 ' + totQ + '개 모두 답함') + '</span></div>' +
-    '<div class="tile"><span>프로젝트 · 페이지</span><b>' + keys.length + ' · ' + pages.length + '</b><span>질문 ' + nq + ' · 요청 ' + nr + '</span></div></div>';
+    '<div class="tile"><span>프로젝트 · 페이지</span><b>' + keys.length + ' · ' + live.length + '</b><span>질문 ' + nq + ' · 요청 ' + nr + '</span></div></div>';
+  if (regErr) h += '<p class="warn">' + esc(regErr) + '</p>';
+  if (!live.length) h += '<p class="empty">아직 페이지가 없습니다.' + (user ? ' 위 \'새 페이지\'로 만드시면 됩니다.' : '') + '</p>';
   h += keys.map(function (k) {
-    return '<section><h2>' + esc(names[k] || k) + ' <small>페이지 ' + groups[k].length + '개</small></h2><div class="grid">' + groups[k].map(card).join('') + '</div></section>';
-  }).join('') + '<p class="foot">1분마다 저절로 새로 읽습니다. 페이지 목록은 projects.json, 답·요청은 Firebase에서 읽습니다.</p>';
+    return '<section><h2>' + esc(names[k] || k) + ' <small>페이지 ' + groups[k].length + '개</small>' +
+      (user ? '<button type="button" class="mini" data-act="group" data-k="' + esc(k) + '">이름 바꾸기</button>' : '') +
+      '</h2><div class="grid">' + groups[k].map(card).join('') + '</div></section>';
+  }).join('');
+  if (arc.length) h += '<details class="arc"' + (arcOpen ? ' open' : '') + '><summary>보관한 페이지 ' + arc.length + '개</summary><div class="grid">' + arc.map(card).join('') + '</div></details>';
+  h += '<p class="foot">1분마다 저절로 새로 읽습니다. 페이지 목록은 projects.json과 Firebase registry, 답·요청은 Firebase에서 읽습니다.</p>';
   $('app').style.cssText = 'display:flex;flex-direction:column;gap:28px';
   $('app').innerHTML = h;
   var d = new Date(); $('upd').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ' 기준';
 }
+$('app').addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('arc')) arcOpen = e.target.open }, true);
+
+// ---------- 질문 붙여 넣기 → 질문 목록(901_도구/질문 페이지 틀/질문 바꾸기.py 와 같은 규칙) ----------
+// 구글 시트에서 칸을 복사해 붙여 넣으면 탭으로 나뉜 글, CSV 는 쉼표. 머리줄 A·B 가 '분류'·'질문'이면 시트 규칙
+// (머리줄 위 = 안내, A·B 다 찬 줄 = 질문, A 빈 줄의 B = 바로 위 질문의 설명 줄, 빈 줄 = 구분).
+// 머리줄이 없으면 한 줄에 질문 하나(칸이 둘 이상이면 첫 칸이 분류), '·'나 '-'로 시작하는 줄은 바로 위 질문의 설명 줄.
+function table(t, sep) {
+  var rows = [], row = [], cell = '', q = false;
+  for (var i = 0; i < t.length; i++) {
+    var c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++ } else q = false } else cell += c; continue }
+    if (c === '"' && cell === '') q = true;
+    else if (c === sep) { row.push(cell); cell = '' }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = '' }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row) }
+  return rows.map(function (r) { return r.map(function (x) { return x.trim() }).concat(['', '']) });
+}
+function toQuestions(t) {
+  t = String(t || '').replace(/^﻿/, '');
+  var notice = [], qs = [], cur = null, add = function (cat, q) { cur = { id: 'q' + (qs.length + 1), cat: cat.slice(0, 60), q: q, notes: [] }; qs.push(cur) };
+  var tab = t.indexOf('\t') >= 0, rows = tab ? table(t, '\t') : null;
+  if (!tab && /(^|\n)"?분류"?,/.test(t)) rows = table(t, ',');
+  var hi = rows ? rows.findIndex(function (r) { return r[0] === '분류' }) : -1;
+  if (hi >= 0) {
+    rows.slice(0, hi).forEach(function (r) { r.slice(0, 3).forEach(function (c) { if (c) notice.push(c) }) });
+    rows.slice(hi + 1).forEach(function (r) {
+      var a = r[0], b = r[1];
+      if (a && b) add(a, b);
+      else if (!a && b && cur) cur.notes.push(b.replace(/^·\s*/, ''));
+      else if (!a && !b) cur = null;
+    });
+  } else {
+    (rows || t.split(/\r?\n/).map(function (l) { return [l.trim()] })).forEach(function (r) {
+      var cs = r.filter(Boolean);
+      if (!cs.length) { cur = null; return }
+      if (cs.length === 1 && /^[·•\-]\s*/.test(cs[0]) && cur) { cur.notes.push(cs[0].replace(/^[·•\-]\s*/, '')); return }
+      if (cs.length >= 2) add(cs[0], cs[1]); else add('질문', cs[0].replace(/^\d+[.)]\s*/, ''));
+    });
+  }
+  qs.forEach(function (q) { q.q = q.q.slice(0, 2000); q.notes = q.notes.slice(0, 20) });
+  return { notice: notice, questions: qs };
+}
+function sheetUrl(t) {
+  var m = /docs\.google\.com\/spreadsheets\/d\/([A-Za-z0-9_-]+)/.exec(t || ''); if (!m || /\n\S/.test(t.trim())) return '';
+  var g = /[#&?]gid=(\d+)/.exec(t);
+  return 'https://docs.google.com/spreadsheets/d/' + m[1] + '/gviz/tq?tqx=out:csv&headers=0&gid=' + (g ? g[1] : '0');
+}
+
+// ---------- 창(새 페이지·관리·묶음 이름) ----------
+var dlg = $('dlg'), D = {};
+function openDlg(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); var f = dlg.querySelector('[autofocus]'); if (f) f.focus() }
+function closeDlg() { if (dlg.open) dlg.close(); D = {} }
+function dh(t) { return '<div class="dh"><h3 id="dlt">' + esc(t) + '</h3><button type="button" class="x" data-act="close" aria-label="닫기">✕</button></div>' }
+function taken(n) { return (pages || []).some(function (p) { return p.name === n }) || !!reg.pages[n] || (projects.pages || {}).hasOwnProperty(n) || n === 'p' }
+function slug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) }
+function newKey(label) {
+  var k = slug(label), all = labels();
+  if (!k) k = 'p' + Math.random().toString(36).slice(2, 6);
+  var b = k, i = 2; while (all[k]) k = b + i++;
+  return k;
+}
+function autoName() {
+  var g = D.f.group.value === '__new' ? (D.gkey || 'new') : D.f.group.value, kind = D.f.kind.value;
+  var b = g + '-' + kind, n = b, i = 2; while (taken(n)) n = b + i++;
+  return n;
+}
+function pageUrl(n) { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'p/?' + n }
+
+function newPage() {
+  var all = labels(), keys = Object.keys(all).sort(), last = lsGet('qp_lastgroup');
+  var opts = keys.map(function (k) { return '<option value="' + esc(k) + '"' + (k === last ? ' selected' : '') + '>' + esc(all[k]) + '</option>' }).join('');
+  openDlg('<form class="dl" id="nf" novalidate>' + dh('새 페이지') +
+    '<fieldset class="kinds"><legend>종류</legend>' +
+    '<label><input type="radio" name="kind" value="question" checked><b>질문 페이지</b><small>내가 묻고 고객이 답합니다</small></label>' +
+    '<label><input type="radio" name="kind" value="request"><b>요청 페이지</b><small>고객이 수정·요청과 스크린샷을 보냅니다</small></label></fieldset>' +
+    '<label class="f">묶음 <small>모음 페이지에서 이 이름 아래에 모입니다</small><select name="group">' + opts + '<option value="__new"' + (keys.length ? '' : ' selected') + '>+ 새 묶음 만들기</option></select></label>' +
+    '<label class="f" id="ngb" hidden>새 묶음 이름<input type="text" name="glabel" maxlength="60" placeholder="예: OO카페 홈페이지"></label>' +
+    '<label class="f">제목 <small>고객에게 보이는 페이지 제목</small><input type="text" name="title" maxlength="100" placeholder="예: OO카페 사장님께 여쭙는 질문" autofocus></label>' +
+    '<div class="f" id="qb"><label for="nq">처음 질문 <small>구글 시트에서 칸을 복사해 붙여 넣거나, 시트 주소(링크가 있는 모든 사용자 · 뷰어), 또는 한 줄에 질문 하나. 비워 두면 나중에 페이지에서 더하실 수 있습니다(제목 10번).</small></label>' +
+    '<textarea id="nq" name="qs" rows="7" placeholder="분류\t질문\n가게\t영업시간이 어떻게 되나요?\n\t· 왜 여쭙나요: 첫 화면에 넣으려고요\n\n또는 한 줄에 질문 하나씩"></textarea><p class="prev" id="qprev" aria-live="polite"></p></div>' +
+    '<label class="chk" id="scb" hidden><input type="checkbox" name="scope" checked><span>안내 상자에 수정 범위 한 줄 넣기<br><span class="hint">"수정 기간에는 만든 기능의 오류와 작은 손질을 고쳐 드립니다. 새 기능은 내용을 보고 따로 말씀드리겠습니다."</span></span></label>' +
+    '<label class="f">주소 이름 <small>영문 소문자·숫자·- , 고객에게 보내는 링크에 들어갑니다</small><input type="text" name="name" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false"></label>' +
+    '<p class="prev" id="purl"></p><p class="ferr" id="ferr" aria-live="polite"></p>' +
+    '<div class="acts"><button type="button" data-act="close">그만두기</button><button type="submit" class="pri" id="mk">만들기</button></div></form>');
+  D = { f: $('nf'), nameDirty: false, gkey: '', parsed: { notice: [], questions: [] } };
+  syncNew();
+}
+function syncNew() {
+  var f = D.f, isQ = f.kind.value === 'question', isNew = f.group.value === '__new';
+  $('ngb').hidden = !isNew; $('qb').hidden = !isQ; $('scb').hidden = isQ;
+  if (isNew) D.gkey = newKey(f.glabel.value);
+  if (!D.nameDirty) f.name.value = autoName();
+  $('purl').textContent = '주소: ' + pageUrl(f.name.value || '…');
+  if (isQ) {
+    var t = f.qs.value, u = sheetUrl(t);
+    if (u) { $('qprev').textContent = '시트 주소입니다. 만들기를 누르면 시트를 읽어 질문으로 넣습니다.'; D.parsed = null }
+    else {
+      D.parsed = toQuestions(t);
+      var qs = D.parsed.questions, nn = D.parsed.notice.length;
+      $('qprev').textContent = !t.trim() ? '질문 없이 만듭니다.' : '질문 ' + qs.length + '개' + (nn ? ' · 안내 ' + nn + '줄' : '') + ' 인식' + (qs.length ? ' — 첫 질문: ' + cut(qs[0].cat + ' / ' + qs[0].q, 50) : '');
+    }
+  }
+}
+function createPage() {
+  var f = D.f, err = function (m) { $('ferr').textContent = m; $('mk').disabled = false; $('mk').textContent = '만들기' };
+  var kind = f.kind.value, title = f.title.value.trim(), name = f.name.value.trim().toLowerCase(), isNew = f.group.value === '__new';
+  var gkey = isNew ? D.gkey : f.group.value, glabel = f.glabel.value.trim();
+  if (isNew && !glabel) return err('새 묶음 이름을 넣어 주세요.'), f.glabel.focus();
+  if (!title) return err('제목을 넣어 주세요.'), f.title.focus();
+  if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(name)) return err('주소 이름은 영문 소문자·숫자·- 로 2~40자입니다.'), f.name.focus();
+  if (/^demo/.test(name)) return err('주소 이름은 demo로 시작할 수 없습니다(시험 화면 주소와 겹침).'), f.name.focus();
+  if (taken(name)) return err('이미 있는 주소 이름입니다.'), f.name.focus();
+  $('mk').disabled = true; $('mk').textContent = '만드는 중…'; $('ferr').textContent = '';
+  var qsP = kind !== 'question' ? Promise.resolve(null) : sheetUrl(f.qs.value)
+    ? text(sheetUrl(f.qs.value)).then(function (t) { if (/^\s*</.test(t)) throw new Error(); return toQuestions(t) }).catch(function () { throw new Error('시트를 읽지 못했습니다. 공유를 \'링크가 있는 모든 사용자 · 뷰어\'로 바꾸거나, 시트에서 칸을 모두 골라 복사해 붙여 넣으시면 됩니다.') })
+    : Promise.resolve(D.parsed);
+  qsP.then(function (qd) {
+    var now = Date.now(), up = {};
+    up['registry/pages/' + name] = kind === 'request' ? { kind: kind, title: title, group: gkey, at: now, scope: !!f.scope.checked } : { kind: kind, title: title, group: gkey, at: now };
+    if (isNew) up['registry/projects/' + gkey] = glabel;
+    if (qd) up['pages/' + name + '/qset'] = { json: JSON.stringify({ notice: qd.notice, questions: qd.questions }), at: now, by: '운영진' };
+    return write(up).then(function () { return qd });
+  }).then(function (qd) {
+    lsSet('qp_lastgroup', gkey);
+    var u = pageUrl(name);
+    dlg.innerHTML = '<div class="dl">' + dh('만들었습니다') +
+      '<div class="done"><b>' + esc(title) + '</b><span class="hint">' + (kind === 'request' ? '요청 페이지' : '질문 페이지 · 질문 ' + (qd ? qd.questions.length : 0) + '개') + ' · ' + esc(labels()[gkey] || glabel) + '</span>' +
+      '<input type="text" id="lnk" readonly value="' + esc(u) + '" aria-label="고객에게 보낼 링크"></div>' +
+      '<p class="hint">' + (kind === 'request' ? '알림 시간·수정 기간은 페이지 제목을 10번 눌러 고르시면 됩니다.' : '질문을 고치거나 더할 때는 페이지 제목을 10번 눌러 운영진 모드로 들어가시면 됩니다.') + '</p>' +
+      '<div class="acts"><button type="button" data-act="close">닫기</button><a class="lbtn" href="' + esc(u) + '" target="_blank" rel="noopener">열기 ↗</a><button type="button" class="pri" data-act="copy">링크 복사</button></div></div>';
+    refresh();
+  }).catch(function (e) { err(e.message) });
+}
+
+function manage(n) {
+  var p = (pages || []).filter(function (x) { return x.name === n })[0]; if (!p) return;
+  var all = labels(), keys = Object.keys(all).sort();
+  var opts = keys.map(function (k) { return '<option value="' + esc(k) + '"' + (k === p.group ? ' selected' : '') + '>' + esc(all[k]) + '</option>' }).join('');
+  if (!all[p.group]) opts = '<option value="' + esc(p.group) + '" selected>' + esc(p.group) + '</option>' + opts;
+  openDlg('<form class="dl" id="mf" novalidate>' + dh('페이지 관리') +
+    '<p class="hint" style="margin:0">' + esc(p.title) + ' · ' + esc(p.fresh ? pageUrl(p.name) : location.origin + location.pathname.replace(/[^/]*$/, '') + p.name + '/') + '</p>' +
+    (p.fresh ? '<label class="f">제목<input type="text" name="title" maxlength="100" value="' + esc(p.title) + '"></label>' : '<p class="hint" style="margin:0">예전 방식(폴더) 페이지라 제목은 새 질문 페이지.sh 로만 바뀝니다.</p>') +
+    '<label class="f">묶음<select name="group">' + opts + '</select></label>' +
+    '<label class="chk"><input type="checkbox" name="archived"' + (p.archived ? ' checked' : '') + '><span>보관하기<br><span class="hint">모음 페이지 맨 아래 \'보관한 페이지\'로 내려갑니다. 고객 페이지와 알림은 그대로입니다.</span></span></label>' +
+    '<p class="ferr" id="ferr" aria-live="polite"></p>' +
+    '<div class="acts">' + (p.fresh ? '<button type="button" data-act="del" style="margin-right:auto">지우기…</button>' : '') + '<button type="button" data-act="close">그만두기</button><button type="submit" class="pri" id="mk">저장</button></div></form>');
+  D = { f: $('mf'), p: p };
+}
+function saveManage() {
+  var f = D.f, p = D.p, m = p.meta || {}, up = {};
+  var v = { kind: p.kind, title: p.fresh ? f.title.value.trim() : p.title, group: f.group.value, at: m.at || Date.now() };
+  if (!v.title) { $('ferr').textContent = '제목을 넣어 주세요.'; return }
+  if (f.archived.checked) v.archived = true;
+  if (!p.fresh) v.legacy = true;
+  if (m.scope != null) v.scope = !!m.scope;
+  up['registry/pages/' + p.name] = v;
+  $('mk').disabled = true;
+  write(up).then(function () { closeDlg(); refresh() }).catch(function (e) { $('ferr').textContent = e.message; $('mk').disabled = false });
+}
+function askDelete() {
+  var p = D.p;
+  openDlg('<div class="dl">' + dh('페이지를 지우시겠습니까?') +
+    '<p class="warn"><b>' + esc(p.title) + '</b>의 받은 ' + (p.kind === 'request' ? '요청·답글' : '답') + '·첨부까지 모두 지워지고 되돌릴 수 없습니다. 고객 링크도 더 열리지 않습니다. 남겨 둘 거면 \'보관하기\'를 쓰시면 됩니다.</p>' +
+    '<p class="ferr" id="ferr" aria-live="polite"></p><div class="acts"><button type="button" data-act="close">그만두기</button><button type="button" class="pri" id="mk" data-act="delyes">지우기</button></div></div>');
+  D = { p: p };
+}
+function doDelete() {
+  var p = D.p, up = {};
+  up['registry/pages/' + p.name] = null; up['pages/' + p.name] = null;
+  $('mk').disabled = true;
+  write(up).then(function () { closeDlg(); refresh() }).catch(function (e) { $('ferr').textContent = e.message; $('mk').disabled = false });
+}
+function renameGroup(k) {
+  openDlg('<form class="dl" id="gf" novalidate>' + dh('묶음 이름 바꾸기') +
+    '<label class="f">묶음 이름<input type="text" name="label" maxlength="60" value="' + esc(labels()[k] || k) + '" autofocus></label>' +
+    '<p class="ferr" id="ferr" aria-live="polite"></p><div class="acts"><button type="button" data-act="close">그만두기</button><button type="submit" class="pri" id="mk">저장</button></div></form>');
+  D = { f: $('gf'), k: k };
+}
+function saveGroup() {
+  var v = D.f.label.value.trim(), up = {};
+  if (!v) { $('ferr').textContent = '이름을 넣어 주세요.'; return }
+  up['registry/projects/' + D.k] = v; $('mk').disabled = true;
+  write(up).then(function () { closeDlg(); refresh() }).catch(function (e) { $('ferr').textContent = e.message; $('mk').disabled = false });
+}
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-act]'); if (!b) return;
+  var a = b.dataset.act;
+  if (a === 'manage') manage(b.dataset.n);
+  else if (a === 'group') renameGroup(b.dataset.k);
+  else if (a === 'close') closeDlg();
+  else if (a === 'del') askDelete();
+  else if (a === 'delyes') doDelete();
+  else if (a === 'copy') {
+    var i = $('lnk'); i.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).catch(function () { document.execCommand('copy') }).then(function () { b.textContent = '복사했습니다' });
+  }
+});
+dlg.addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (e.target.id === 'nf') createPage(); else if (e.target.id === 'mf') saveManage(); else if (e.target.id === 'gf') saveGroup();
+});
+dlg.addEventListener('input', function (e) {
+  if (!D.f || D.f.id !== 'nf') return;
+  if (e.target.name === 'name') D.nameDirty = !!e.target.value;
+  syncNew();
+});
+dlg.addEventListener('change', function () { if (D.f && D.f.id === 'nf') syncNew() });
+dlg.addEventListener('close', function () { D = {} });
+$('newp').addEventListener('click', newPage);
 
 function refresh() { return loadPages().then(render) }
 $('again').addEventListener('click', function () { $('upd').textContent = '읽는 중…'; refresh() });
 refresh();
+fb();
 setInterval(refresh, 60000);
 </script>
 </body>

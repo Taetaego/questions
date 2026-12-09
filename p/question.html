@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>__TITLE__</title>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js">
+<style>
+  :root {
+    --bg: #eef3ef; --card: #fff; --ink: #16261d; --sub: #56655c; --line: #dde7e0; --tint: #f2f5f3;
+    --accent: #22704a; --accent-soft: #8cc4a2;
+    --warn: #8a4b0f; --warn-bg: #fbf3e6; --red: #c62828;
+    --done: #56655c; --done-bg: #f3f5f4; --edit: #17633c; --edit-bg: #dff0e5; --empty: #6b7570;
+    --tile: 88px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px 96px; }
+  header.top {
+    position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: 12px 16px 8px; border-bottom: 1px solid var(--line);
+  }
+  header.top .in { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 8px; font-weight: 700; }
+  .ttl { cursor: default; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .who { float: right; font-size: 13px; color: var(--sub); font-weight: 400; margin-top: 3px; }
+  .who button { font-size: 13px; padding: 0 0 0 6px; border: 0; background: none; color: var(--sub); }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .count { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 14px; color: var(--sub); }
+  .count b { color: var(--ink); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .seg button { border: 0; background: none; padding: 6px 12px; font-size: 14px; color: var(--sub); }
+  .seg button.on { background: var(--accent); color: #fff; }
+
+  .notice { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 16px 0 0; }
+  .notice summary { padding: 12px 16px; font-weight: 600; font-size: 15px; list-style: none; }
+  .notice summary::-webkit-details-marker { display: none; }
+  .notice summary::after { content: "펼치기"; float: right; font-weight: 400; font-size: 13px; color: var(--sub); }
+  .notice[open] summary::after { content: "접기"; }
+  .notice .body { padding: 0 16px 14px; font-size: 14px; white-space: pre-wrap; color: var(--sub); }
+  .notice a { color: var(--accent); }
+  .pvnote { margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 13px; color: var(--sub); }   /* 개인정보 안내: 늘 보임(2026-11-23) */
+  .md { white-space: normal; }
+  div.md p, div.md ul, div.md ol, div.md blockquote, div.md h4 { margin: 0 0 10px; white-space: normal; }   /* div.md: .note p 같은 앞 규칙보다 이기게 */
+  div.md > :last-child { margin-bottom: 0; }
+  .md ul, .md ol { padding-left: 1.4em; }
+  .md li { margin: 2px 0; }
+  .md h4 { font-size: 15px; }
+  .md blockquote { border-left: 3px solid var(--line); padding-left: 10px; color: var(--sub); }
+  .md code { background: rgba(0,0,0,.06); border-radius: 4px; padding: 0 4px; font-size: .92em; }
+  .md hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+
+  h2 { font-size: 15px; margin: 24px 0 8px; color: var(--sub); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+  .st { display: inline-block; font-size: 13px; padding: 2px 8px; border-radius: 6px; margin-bottom: 6px; }
+  .st.done { background: var(--done-bg); color: var(--done); }
+  .st.editing { background: var(--edit-bg); color: var(--edit); }
+  .st.empty { background: #fff; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); }
+  .q { font-weight: 600; margin: 0 0 6px; }
+  .notes { margin: 0 0 8px; padding: 0; list-style: none; font-size: 13px; color: var(--sub); }
+  .notes li { margin: 2px 0; }
+  .ans { background: var(--tint); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; margin: 8px 0; }
+  textarea {
+    width: 100%; min-height: 110px; font: inherit; font-size: 16px; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 8px; resize: vertical; background: #fff; color: var(--ink);
+  }
+  textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+  .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .row .push { margin-left: auto; }
+  .qedit label { display: block; font-size: 13px; color: var(--sub); margin: 10px 0 4px; }
+  .qedit label:first-child { margin-top: 0; }
+  .qedit input { width: 100%; font: inherit; font-size: 16px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  .qedit textarea { min-height: 70px; }
+  .card.qnew { border-style: dashed; }
+  .sheet-in textarea { min-height: 120px; }
+  /* 설정(제목 10번) */
+  .sheet { position: fixed; inset: 0; z-index: 25; background: rgba(11, 18, 32, .5); display: none; align-items: flex-start; justify-content: center; overflow: auto; }
+  .sheet.on { display: flex; }
+  .sheet-in { background: #fff; width: 100%; max-width: 480px; margin: 24px 16px; border-radius: 14px; padding: 18px 16px; }
+  .sheet-in { position: relative; }
+  .sheet-in h3 { margin: 0 0 4px; font-size: 17px; padding-right: 44px; }
+  .sheet-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 18px;
+    background: #fff; color: var(--ink); font-size: 16px; padding: 0; line-height: 34px; text-align: center; }
+  .sheet-in p { margin: 6px 0; font-size: 14px; color: var(--sub); }
+  .hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 10px 0; }
+  .hours button { height: 40px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 14px; padding: 0; }
+  .hours button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .topic { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; word-break: break-all; color: var(--ink); }
+  .note { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--accent-soft); border-radius: 12px; padding: 12px 16px; margin-top: 16px; }
+  .note .nh { font-size: 13px; color: var(--sub); font-weight: 600; margin-bottom: 2px; }
+  .note p { margin: 0; white-space: pre-wrap; }
+  .note a { color: var(--accent); }
+  button { font: inherit; cursor: pointer; }
+  .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 9px 16px; font-size: 15px; }
+  .btn.red { color: #fff; background: var(--red); border-color: var(--red); }
+  .btn:disabled { opacity: .5; }
+  .btn.save { min-width: 6.5em; }
+  .warn { background: var(--edit-bg); color: var(--edit); border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-top: 8px; }
+  .warn .ans { background: #fff; color: var(--ink); }
+  .msg { font-size: 13px; color: var(--sub); margin-top: 6px; min-height: 20px; }
+  .msg.bad { color: var(--red); }
+  .empty-all { text-align: center; color: var(--sub); padding: 40px 0; }
+
+  .gate { max-width: 360px; margin: 18vh auto 0; padding: 0 16px; }
+  .gate h1 { font-size: 22px; margin-bottom: 4px; }
+  .gate p { color: var(--sub); margin: 0 0 16px; font-size: 14px; }
+  .gate label { display: block; font-size: 14px; margin: 12px 0 4px; }
+  .gate input { width: 100%; font-size: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .gate .btn { width: 100%; margin-top: 16px; padding: 12px; }
+  .err { color: var(--red); font-size: 14px; margin-top: 8px; min-height: 20px; }
+  /* 첨부: 사진은 같은 크기 네모, 파일은 한 줄씩. 올리기 전·후 크기가 같다 */
+  .att { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .att:empty { display: none; }
+  .att-img { position: relative; width: var(--tile); height: var(--tile); flex: none; border: 1px solid var(--line); border-radius: 8px;
+    overflow: hidden; background: #eef2ef; padding: 0; }
+  .att-open { display: block; width: 100%; height: 100%; border: 0; padding: 0; background: none; }
+  .att-img img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .att-file { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 40px 8px 10px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--tint); text-align: left; color: var(--ink); font-size: 14px; }
+  .att-file .ext { flex: none; width: 40px; height: 36px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; text-transform: uppercase; }
+  .att-name { flex: 1; min-width: 0; border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; }
+  .att-file .sz { display: block; font-size: 12px; color: var(--sub); }
+  .att-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border: 0; border-radius: 14px; padding: 0;
+    background: rgba(22, 38, 29, .75); color: #fff; font-size: 15px; line-height: 28px; text-align: center; }
+  .att-file .att-x { top: 50%; margin-top: -14px; }
+
+  /* 크게 보기 */
+  .viewer { position: fixed; inset: 0; z-index: 20; background: #0b1220; display: none; flex-direction: column; }
+  .viewer.on { display: flex; }
+  .vbar { display: flex; gap: 8px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); align-items: center; flex: none; }
+  .vbar .btn { padding: 7px 12px; font-size: 14px; min-height: 36px; }
+  .vbar .nm { flex: 1; min-width: 0; color: #c9d1de; font-size: 13px; }
+  .vbody { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; text-align: center; }
+  .vbody img { display: block; margin: 0 auto; max-width: 100%; height: auto; background: #fff; }
+  .vbody.real img { max-width: none; }
+  .vbody p { color: #c9d1de; margin-top: 30vh; }
+
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff;
+    padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); }
+
+  /* 조용한 유리(2026-11-20 저자 'B로'): 유리는 위 머리줄에만. 투명 줄이기 설정·못 그리는 브라우저는 단색 */
+  header.top { background: rgba(238, 243, 239, .74); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); border-bottom: 1px solid rgba(22, 38, 29, .07); }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { header.top { background: var(--bg); } }
+  @media (prefers-reduced-transparency: reduce) { header.top { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+  /* 단추: 글자는 늘 가운데(가로·세로) */
+  .btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; min-height: 42px; line-height: 1.3; border-radius: 10px; }
+  .btn.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .card { border: 1px solid rgba(22, 38, 29, .05); border-radius: 14px; box-shadow: 0 1px 2px rgba(16, 48, 30, .06), 0 2px 8px rgba(16, 48, 30, .04); }
+  .warn { background: var(--warn-bg); color: var(--warn); }
+  .warn.wait { background: var(--tint); color: var(--sub); }
+  .st.editing { font-weight: 600; }
+  .warn .ans { background: #fff; }
+  .btn.go { color: var(--accent); border-color: #b9d6c3; font-weight: 600; }   /* 카드마다 있는 '답 쓰기'는 테두리 단추. 꽉 찬 초록은 저장 단추 하나만 */
+  /* 불러오는 동안(2026-11-22 저자 "로딩중 이펙트"): 0.15초 안에 다 오면 아예 안 보이고, 늦을 때만 돌이 + 빈 카드가 반짝인다 */
+  .loading { max-width: 640px; margin: 0 auto; padding: 28px 16px 0; animation: ldin .25s .15s both; }
+  .ld-head { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--sub); font-size: 14px; margin-bottom: 18px; }
+  /* 진행 중 원호: TaeKit Busy(Sources/TaeKit/Controls.swift)와 같은 움직임 — 1.4초 주기로 머리가 72%까지 뻗고 꼬리가 따라붙으며, 전체는 1.23초에 한 바퀴 */
+  .spin { width: 16px; height: 16px; flex: none; animation: spin 1.23s linear infinite; }
+  .spin circle { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 6 100; animation: arc 1.4s ease-in-out infinite; }
+  @keyframes arc { 0% { stroke-dasharray: 6 100; stroke-dashoffset: 0; } 50% { stroke-dasharray: 78 100; stroke-dashoffset: 0; } 100% { stroke-dasharray: 6 100; stroke-dashoffset: -72; } }
+  .sk { border-radius: 14px; border: 1px solid rgba(22, 38, 29, .05); margin-bottom: 12px; background: linear-gradient(90deg, rgba(255,255,255,.5) 25%, rgba(255,255,255,.95) 50%, rgba(255,255,255,.5) 75%); background-size: 200% 100%; animation: shim 1.3s ease-in-out infinite; }
+  .sk.h1 { height: 120px; } .sk.h2 { height: 150px; } .sk.h3 { height: 96px; }
+  @keyframes ldin { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes shim { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @media (prefers-reduced-motion: reduce) { .spin, .spin circle, .sk { animation: none; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<input type="file" id="pick" multiple hidden>
+<div class="viewer" id="viewer"></div>
+<div class="sheet" id="sheet"></div>
+<script type="module">
+// 질문 페이지: 질문은 같은 폴더의 questions.json(GitHub), 답은 Firebase Realtime Database.
+//   답: pages/<PAGE>/answers/<질문 id> = { answer, by, at, editing, files: { <fid>: { name, type, size, w, h, t(작은 사진) } } }
+//   첨부 원본: pages/<PAGE>/blobs/<fid> = { d: data URL }  ← 크게 볼 때만 불러온다
+//   질문 목록: 처음엔 questions.json. 운영진 모드(제목을 10번 누름)에서 질문을 고치면 pages/<PAGE>/qset = { json: '{notice, questions}', at, by }에 저장되고,
+//             그 뒤로는 qset이 원본이다(questions.json은 쓰이지 않음).
+// 아래 네 값은 '새 질문 페이지.sh'가 채운다.
+var TITLE = '__TITLE__';
+var PAGE = '__PAGE__';          // Firebase 안에서 이 페이지 답이 들어가는 칸 이름 (pages/<PAGE>/answers)
+var DB_URL = '__DB__';          // Firebase Realtime Database 주소
+var NTFY = '__NTFY__';          // 고른 시간마다 그사이 달린 답 수를 모아 보낼 ntfy 주제(ntfy.sh/<주제>). 보내는 쪽은 저장소 .github/request_digest.py. 비면 안 보냄
+var EDITING_MS = 5 * 60000;     // '작성 중' 표시가 저절로 풀리는 시간
+var MAX_SIDE = 3000;              // 사진 긴 변 최대(px). 스크린샷은 원본 크기 그대로 두어 글자가 읽힌다
+var MAX_FILE = 5 * 1024 * 1024;   // 사진이 아닌 파일 한 개 최대 크기
+var MAX_FILES = 10;               // 답 하나에 넣는 첨부 개수
+
+var DEMO = /[?&]demo\b/.test(location.search);
+var LOADING = '<div class="loading" role="status" aria-live="polite"><div class="ld-head"><svg class="spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" pathLength="100"/></svg>불러오는 중…</div><div class="sk h1"></div><div class="sk h2"></div><div class="sk h3"></div></div>';
+var S = { hours: '', sheetHours: [], admin: false, qe: {}, qerr: {}, fromFb: false, sheetNotice: '', name: '', qs: null, notice: [], answers: {}, filter: 'all', open: {}, drafts: {}, dfiles: {}, bfiles: {}, bwas: {}, bases: {}, conflict: {}, busy: {}, err: {}, live: false };
+var $app = document.getElementById('app'), $pick = document.getElementById('pick'), $viewer = document.getElementById('viewer'), $sheet = document.getElementById('sheet');
+var fb = null; // { db, ref, set, remove, onValue, runTransaction, onDisconnect }
+
+function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function linkify(s) { return esc(s).replace(/https?:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'; }); }
+// 간단한 마크다운(2026-11-20 저자 '모든 페이지 다 마크다운 적용'). 먼저 글자를 안전하게 바꾼 뒤 모양만 입힌다(손님이 쓴 HTML은 그대로 글자로 보임)
+// 되는 것: **굵게** *기울임* ~~취소선~~ `코드` · 1. 번호 목록 · - 점 목록 · # 제목 · > 인용 · --- 줄 · 주소는 링크 · 빈 줄은 문단
+function mdInline(s) {
+  return linkify(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<i>$2</i>').replace(/~~([^~]+)~~/g, '<s>$1</s>');
+}
+function md(s) {
+  var lines = String(s || '').replace(/\r/g, '').split('\n'), out = [], para = [], list = null;
+  function flushP() { if (para.length) out.push('<p>' + para.map(mdInline).join('<br>') + '</p>'); para = []; }
+  function flushL() { if (list) out.push((list.t === 'ol' ? '<ol' + (list.start > 1 ? ' start="' + list.start + '"' : '') + '>' : '<ul>') + list.items.map(function (x) { return '<li>' + mdInline(x) + '</li>'; }).join('') + '</' + list.t + '>'); list = null; }
+  lines.forEach(function (l) {
+    var m;
+    if (!l.trim()) { flushP(); flushL(); return; }
+    if ((m = l.match(/^\s*(\d+)[.)]\s+(.*)$/))) { flushP(); if (!list || list.t !== 'ol') { flushL(); list = { t: 'ol', start: +m[1], items: [] }; } list.items.push(m[2]); return; }
+    if ((m = l.match(/^\s*[-*•·]\s+(.*)$/))) { flushP(); if (!list || list.t !== 'ul') { flushL(); list = { t: 'ul', items: [] }; } list.items.push(m[1]); return; }
+    flushL();
+    if ((m = l.match(/^\s*#{1,6}\s+(.*)$/))) { flushP(); out.push('<h4>' + mdInline(m[1]) + '</h4>'); return; }
+    if (/^\s*(---+|\*\*\*+)\s*$/.test(l)) { flushP(); out.push('<hr>'); return; }
+    if ((m = l.match(/^\s*>\s?(.*)$/))) { flushP(); out.push('<blockquote>' + mdInline(m[1]) + '</blockquote>'); return; }
+    para.push(l);
+  });
+  flushP(); flushL();
+  return '<div class="md">' + out.join('') + '</div>';
+}
+function mdPlain(s) { return String(s || '').replace(/[*_~`#>]/g, '').replace(/^\s*(\d+[.)]|[-•·])\s+/, '').trim(); }   // 접힌 첫 줄 미리보기용
+function me() { return S.name || '익명'; }
+// 같은 '익명'끼리도 누가 쓰는 중인지 가리도록 브라우저마다 짧은 구분값을 붙인다(화면에는 # 앞만 보임)
+var SID = load('qp_sid') || Math.random().toString(36).slice(2, 6); store('qp_sid', SID);
+function meTag() { return me().slice(0, 25) + '#' + SID; }
+function shown(n) { return String(n || '').replace(/#[a-z0-9]{1,6}$/, ''); }
+function ago(t) {
+  if (!t) return '';
+  var m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return '방금';
+  if (m < 60) return m + '분 전';
+  var h = Math.round(m / 60);
+  if (h < 24) return h + '시간 전';
+  var d = new Date(t);
+  return (d.getMonth() + 1) + '/' + d.getDate();
+}
+function toast(t) {
+  var el = document.createElement('div'); el.className = 'toast'; el.textContent = t;
+  document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2500);
+}
+function ans(id) { return S.answers[id] || {}; }
+function fileList(map) { return Object.keys(map || {}).map(function (k) { return { id: k, meta: map[k] }; }); }
+function hasAns(a) { return !!(a && (a.answer || (a.files && Object.keys(a.files).length))); }
+function editingOf(id) {
+  var e = ans(id).editing;
+  return e && e.name && Date.now() - (e.at || 0) < EDITING_MS ? e : null;
+}
+
+// ---------- 첨부(사진·파일) ----------
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
+function loadImg(src) { return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = src; }); }
+function readUrl(blob) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsDataURL(blob); }); }
+function encode(img, w, h, q) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', q);
+}
+// 사진: 긴 변 MAX_SIDE까지 원본 크기, JPEG 0.92(너무 크면 0.82). 목록용 작은 사진(t)은 짧은 변 200px. 사진이 아닌 파일: 그대로(MAX_FILE까지).
+async function prep(file) {
+  if (/^image\//.test(file.type) && !/svg|gif/.test(file.type)) {
+    try {
+      var u = URL.createObjectURL(file), img = await loadImg(u); URL.revokeObjectURL(u);
+      var w = img.naturalWidth, h = img.naturalHeight;
+      var k = Math.min(1, MAX_SIDE / Math.max(w, h), Math.sqrt(16e6 / (w * h)));
+      var cw = Math.round(w * k), ch = Math.round(h * k);
+      var d = encode(img, cw, ch, 0.92);
+      if (d.length > 6.5e6) d = encode(img, cw, ch, 0.82);
+      // 작은 사진은 규칙 한도(4만 자) 안에 들 때까지 화질 → 크기 순으로 낮춘다
+      var t = '', side = 200;
+      for (var tries = 0; tries < 8 && (!t || t.length > 36000); tries++) {
+        var tk = Math.min(1, side / Math.min(w, h), side * 3 / Math.max(w, h));
+        t = encode(img, Math.max(1, Math.round(w * tk)), Math.max(1, Math.round(h * tk)), [0.7, 0.55, 0.4][tries % 3]);
+        if (tries % 3 === 2) side = Math.round(side * 0.75);
+      }
+      var nm = (file.name || '사진').replace(/\.[^.]+$/, '') + '.jpg';
+      return { id: newId(), d: d, meta: { name: nm.slice(0, 200), type: 'image/jpeg', size: Math.round(d.length * 3 / 4), w: cw, h: ch, t: t } };
+    } catch (e) { /* 그림으로 못 읽으면 파일로 둔다 */ }
+  }
+  if (file.size > MAX_FILE) throw new Error('"' + file.name + '"은 ' + kb(file.size) + '라 넣을 수 없습니다(파일은 ' + kb(MAX_FILE) + '까지)');
+  return { id: newId(), d: await readUrl(file), meta: { name: (file.name || '파일').slice(0, 200), type: (file.type || 'application/octet-stream').slice(0, 100), size: file.size } };
+}
+async function addFiles(qid, list) {
+  list = Array.prototype.slice.call(list || []);
+  if (!list.length || !S.open[qid]) return;
+  var cur = S.dfiles[qid] || (S.dfiles[qid] = []);
+  if (cur.length + list.length > MAX_FILES) { S.err[qid] = '첨부는 답 하나에 ' + MAX_FILES + '개까지입니다'; render(); return; }
+  delete S.err[qid]; S.busy[qid] = 'prep'; render();
+  for (var i = 0; i < list.length; i++) {
+    try { cur.push(await prep(list[i])); } catch (e) { S.err[qid] = e.message; }
+  }
+  S.busy[qid] = false; render();
+}
+function ext(m) { var x = /\.([a-z0-9]{1,5})$/i.exec(m.name || ''); return x ? x[1] : (m.type.split('/')[1] || '파일').slice(0, 5); }
+function isImg(m) { return /^image\//.test(m.type) && m.t; }
+// files: [{id, meta}] · owner: 질문 id · draft면 빼기(✕) 단추
+function attHtml(files, owner, draft) {
+  var imgs = '', docs = '';
+  files.forEach(function (f) {
+    var m = f.meta, x = draft ? '<button class="att-x" data-act="unattach" data-id="' + owner + '" data-f="' + f.id + '" aria-label="빼기">✕</button>' : '';
+    var key = ' data-f="' + f.id + '" data-id="' + owner + '" data-d="' + (draft ? 1 : 0) + '"';
+    if (isImg(m)) imgs += '<span class="att-img"><button class="att-open" data-act="view"' + key + ' aria-label="크게 보기"><img src="' + m.t + '" alt=""></button>' + x + '</span>';
+    else docs += '<span class="att-file"><span class="ext">' + esc(ext(m)) + '</span><button class="att-name" data-act="view"' + key + '>' + esc(m.name) + '<span class="sz">' + kb(m.size) + ' · 눌러서 열기</span></button>' + x + '</span>';
+  });
+  return '<div class="att">' + imgs + docs + '</div>';
+}
+var cache = {}; // fid → object URL
+async function blobUrl(fid) {
+  if (cache[fid]) return cache[fid];
+  var d = DEMO ? demo.blobs[fid] : await fb.getBlob(fid);
+  if (!d) throw new Error('파일을 찾지 못했습니다');
+  var b = await (await fetch(d)).blob();
+  return (cache[fid] = URL.createObjectURL(b));
+}
+function findFile(qid, fid, draft) {
+  var list = draft ? (S.dfiles[qid] || []) : fileList(ans(qid).files);
+  return list.filter(function (x) { return x.id === fid; })[0];
+}
+async function view(qid, fid, draft) {
+  var f = findFile(qid, fid, draft); if (!f) return;
+  var m = f.meta;
+  if (!isImg(m)) {
+    // 사진이 아닌 파일: 새 탭에서 연다(PDF는 브라우저가 미리 보여 줌). 창은 누른 순간 열어 둬야 막히지 않는다
+    var w = window.open('', '_blank');
+    try {
+      var u = f.d ? URL.createObjectURL(await (await fetch(f.d)).blob()) : await blobUrl(fid);
+      if (w) w.location.href = u; else location.href = u;
+    } catch (e) { if (w) w.close(); toast(e.message); }
+    return;
+  }
+  $viewer.innerHTML = '<div class="vbar"><button class="btn" data-v="close">닫기</button><span class="nm">' + esc(m.name) + (m.w ? ' · ' + m.w + '×' + m.h : '') +
+    '</span><button class="btn" data-v="real">실제 크기</button><a class="btn" data-v="save" download="' + esc(m.name) + '">받기</a></div><div class="vbody"><p>불러오는 중…</p></div>';
+  $viewer.classList.add('on'); document.body.style.overflow = 'hidden';
+  // 휴대폰 '뒤로'가 페이지를 떠나지 않고 크게 보기만 닫게, 열 때 기록 한 칸을 넣는다
+  if (!(history.state && history.state.viewer)) history.pushState({ viewer: 1 }, '');
+  try {
+    var src = f.d ? f.d : await blobUrl(fid);
+    if (!$viewer.classList.contains('on')) return;
+    $viewer.querySelector('.vbody').innerHTML = '<img src="' + src + '" alt="">';
+    $viewer.querySelector('[data-v="save"]').href = src;
+  } catch (e) { $viewer.querySelector('.vbody').innerHTML = '<p>' + esc(e.message) + '</p>'; }
+}
+$viewer.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-v]'); if (!b) return;
+  if (b.dataset.v === 'close') { if (history.state && history.state.viewer) history.back(); else closeViewer(); }
+  else if (b.dataset.v === 'real') { var v = $viewer.querySelector('.vbody'); v.classList.toggle('real'); b.textContent = v.classList.contains('real') ? '화면에 맞춤' : '실제 크기'; }
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $viewer.classList.contains('on')) $viewer.querySelector('[data-v="close"]').click(); });
+function closeViewer() { $viewer.classList.remove('on'); $viewer.innerHTML = ''; document.body.style.overflow = ''; }
+window.addEventListener('popstate', function () { if ($viewer.classList.contains('on')) closeViewer(); });
+
+// ---------- 저장소(Firebase) ----------
+async function connect() {
+  if (DEMO) return demoConnect();
+  var base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  var app = await import(base + 'firebase-app.js');
+  var d = await import(base + 'firebase-database.js');
+  var db = d.getDatabase(app.initializeApp({ databaseURL: DB_URL }));
+  fb = { db: db, ref: function (p) { return d.ref(db, 'pages/' + PAGE + '/answers' + (p ? '/' + p : '')); },
+         set: d.set, remove: d.remove, runTransaction: d.runTransaction, onDisconnect: d.onDisconnect,
+         putBlob: function (fid, data) { return d.set(d.ref(db, 'pages/' + PAGE + '/blobs/' + fid), { d: data }); },
+         getBlob: function (fid) { return d.get(d.ref(db, 'pages/' + PAGE + '/blobs/' + fid + '/d')).then(function (s) { return s.val(); }); },
+         delBlob: function (fid) { return d.remove(d.ref(db, 'pages/' + PAGE + '/blobs/' + fid)).catch(function () {}); } };
+  fb.saveQs = function (v) { return d.set(d.ref(db, 'pages/' + PAGE + '/qset'), v); };
+  // 알림 시간(한국 시간 정시, "9,18" 꼴): pages/<PAGE>/settings/hours. 저장소 .github/request_digest.py가 읽는다
+  fb.setHours = function (h) { return d.set(d.ref(db, 'pages/' + PAGE + '/settings/hours'), h); };
+  d.onValue(d.ref(db, 'pages/' + PAGE + '/settings/hours'), function (snap) { S.hours = snap.val() || ''; });
+  d.onValue(d.ref(db, 'pages/' + PAGE + '/qset/json'), function (snap) {
+    var j = snap.val(); S.gotQset = true;
+    if (j) try { var o = JSON.parse(j); S.qs = o.questions || []; S.notice = o.notice || []; S.fromFb = true; } catch (e) {}
+    render();
+  });
+  d.onValue(fb.ref(), function (snap) { S.answers = snap.val() || {}; S.live = true; render(); },
+    function (err) { toast('답을 불러오지 못했습니다: ' + err.message); });
+}
+
+function claim(id) {
+  var v = { name: meTag(), at: Date.now() };
+  if (DEMO) { demo.claim(id, v); return; }
+  var r = fb.ref(id + '/editing');
+  fb.set(r, v).catch(function () {});
+  fb.onDisconnect(r).remove();
+}
+function release(id) {
+  if (DEMO) { demo.release(id, meTag()); return; }
+  var e = ans(id).editing;
+  if (e && e.name === meTag()) fb.remove(fb.ref(id + '/editing')).catch(function () {});
+  fb.onDisconnect(fb.ref(id + '/editing')).cancel();
+}
+
+// base: 쓰기 시작할 때 본 답. 그사이 다른 사람이 바꿨으면 force 없이는 저장하지 않는다.
+// 새로 넣은 첨부는 원본(blobs)을 먼저 올리고, 답에는 이름·크기·작은 사진만 적는다. 뺀 첨부의 원본은 저장된 뒤 지운다.
+async function saveAnswer(id, text, base, force) {
+  var draft = S.dfiles[id] || [], files = null;
+  for (var i = 0; i < draft.length; i++) {
+    var f = draft[i];
+    if (f.d && !f.up) { if (DEMO) demo.blobs[f.id] = f.d; else await fb.putBlob(f.id, f.d); f.up = true; }
+    (files = files || {})[f.id] = f.meta;
+  }
+  var gone = (S.bfiles[id] || []).filter(function (k) { return !files || !files[k]; });
+  if (DEMO) return demo.save(id, text, base, force, files);
+  var seen = null;
+  return fb.runTransaction(fb.ref(id), function (cur) {
+    var curText = cur && cur.answer ? cur.answer : '';
+    if (!force && curText !== (base || '')) { seen = cur; return; } // 그만둠
+    if (!text && !files) return null;
+    var v = { by: me(), at: Date.now() };
+    if (text) v.answer = text;
+    if (files) v.files = files;
+    return v;
+  }).then(function (res) {
+    if (res.committed) { fb.onDisconnect(fb.ref(id + '/editing')).cancel(); gone.forEach(fb.delBlob); return { ok: true }; }
+    return { ok: false, conflict: true, answer: seen && seen.answer || '', by: seen && seen.by || '', files: seen && seen.files || null };
+  });
+}
+
+// ---------- 화면 ----------
+// 질문·답·질문 고친 판(qset)이 다 올 때까지 카드를 그리지 않는다: 카드가 먼저 뜨고 답이 하나씩 채워지는 단계 로딩을 없앰(2026-11-21). 4초 넘게 안 오면 있는 것부터 그린다
+function ready() { return S.qs && ((S.live && (S.gotQset || DEMO)) || S.slow); }
+function render() {
+  if (!ready()) { $app.innerHTML = LOADING; return; }
+  var act = document.activeElement, actId = act && act.dataset ? act.dataset.id : null, elId = act && act.id && /^qe-/.test(act.id) ? act.id : '';
+  var sel = actId || elId ? [act.selectionStart, act.selectionEnd] : null;
+  var y = window.scrollY;
+
+  var items = S.qs, total = items.length;
+  var done = items.filter(function (q) { return hasAns(ans(q.id)); }).length;
+  var pct = total ? Math.round(done / total * 100) : 0;
+  var h = '<header class="top"><div class="in">';
+  h += '<h1><span class="ttl" data-act="title">' + esc(TITLE) + '</span> <span class="who">' + (S.name ? esc(S.name) + '<button data-act="rename">이름 바꾸기</button>' : '<button data-act="rename">이름 넣기</button>') + '</span></h1>';
+  h += '<div class="bar"><i style="width:' + pct + '%"></i></div>';
+  h += '<div class="count"><span><b>' + done + '</b> / ' + total + ' 작성됨 · 남은 ' + (total - done) + '</span>';
+  h += '<span class="seg"><button data-act="filter" data-v="all" class="' + (S.filter === 'all' ? 'on' : '') + '">전체</button>';
+  h += '<button data-act="filter" data-v="left" class="' + (S.filter === 'left' ? 'on' : '') + '">남은 것</button></span></div>';
+  h += '</div></header><div class="wrap">';
+  if (!S.live) h += '<div class="warn wait">답을 불러오는 중입니다…</div>';
+
+  if (S.notice.length) {
+    h += '<details class="notice" open><summary>먼저 알아 두실 것</summary><div class="body">' + md(S.notice.join('\n\n')) + '</div></details>';
+  }
+  // 개인정보 안내는 '먼저 읽어 주세요'(질문 목록에서 오는 글)와 따로, 늘 보이게 고정(2026-11-23 저자 '1번만 넣고')
+  h += '<div class="pvnote">이 페이지의 답은 링크를 아시는 분이면 누구나 볼 수 있어서, 회원 개인정보(이름·연락처·생년월일)는 빼고 적어 주시면 감사하겠습니다.</div>';
+  var shown = items.filter(function (q) { return S.filter === 'all' || !hasAns(ans(q.id)) || S.open[q.id]; });
+  if (!shown.length) h += '<div class="empty-all">모든 질문에 답이 달렸습니다. 감사합니다!<br><br><button class="btn" data-act="filter" data-v="all">전체 답 보기</button></div>';
+  var lastCat = null;
+  shown.forEach(function (q) {
+    if (q.cat !== lastCat) { h += '<h2>' + esc(q.cat) + '</h2>'; lastCat = q.cat; }
+    h += card(q);
+  });
+  if (S.admin) {
+    if (S.qe.__new) h += '<h2>새 질문</h2><div class="card qnew">' + qform('__new') + '</div>';
+    else h += '<div class="row" style="justify-content:center;margin-top:16px"><button class="btn" data-act="qnew">+ 질문 더하기</button></div>';
+    h += '<datalist id="cats">' + uniq(S.qs.map(function (q) { return q.cat; })).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>';
+  }
+  if (done) h += '<div class="row" style="justify-content:center;margin-top:24px"><button class="btn" data-act="export">답 내려받기 (엑셀용 CSV)</button></div>';
+  h += '</div>';
+  $app.innerHTML = h;
+  window.scrollTo(0, y);
+  if (elId) {
+    var el = document.getElementById(elId);
+    if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+  } else if (actId) {
+    var t = $app.querySelector('textarea[data-id="' + actId + '"]');
+    if (t) { t.focus({ preventScroll: true }); try { t.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+  }
+}
+
+function defaultOf(q) {
+  var n = (q.notes || []).filter(function (x) { return /^\s*[·•-]?\s*답이 없으면\s*[:：]/.test(x); })[0];
+  return n ? n.replace(/^\s*[·•-]?\s*답이 없으면\s*[:：]\s*/, '').trim() : '';
+}
+function card(q) {
+  var a = ans(q.id), mine = S.open[q.id], ed = editingOf(q.id);
+  var other = ed && ed.name !== meTag();
+  var has = hasAns(a);
+  var h = '<div class="card ' + (has ? 'done' : (other ? 'editing' : '')) + '" id="' + q.id + '">';
+  if (has) h += '<span class="st done">✓ ' + esc(a.by || '익명') + (a.at ? ' · ' + ago(a.at) : '') + '</span>';
+  else if (other) h += '<span class="st editing">✎ ' + esc(shown(ed.name)) + ' 작성 중</span>';
+  else h += '<span class="st empty">아직 답 없음</span>';
+  if (has && other) h += ' <span class="st editing">✎ ' + esc(shown(ed.name)) + ' 고치는 중</span>';
+  if (S.admin && S.qe[q.id]) return h + qform(q.id) + '</div>';
+  h += '<p class="q">' + esc(q.q) + '</p>';
+  if (q.notes && q.notes.length) h += '<ul class="notes">' + q.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>';
+
+  if (!mine) {
+    if (a.answer) h += '<div class="ans">' + md(a.answer) + '</div>';
+    if (a.files) h += attHtml(fileList(a.files), q.id, false);
+    h += '<div class="row"><button class="btn ' + (has ? '' : 'go') + '" data-act="open" data-id="' + q.id + '">' + (has ? '수정하기' : '답 쓰기') + '</button>';
+    // 적어 둔 기본값(설명 줄 '답이 없으면: …')을 한 번 눌러 답으로(2026-11-20 저자 '어 해', 무기고 Catalyst '고르게 하기'). 빈 질문에만
+    var dv = has || other ? '' : defaultOf(q);
+    if (dv) h += '<button class="btn" data-act="dflt" data-id="' + q.id + '">적어 둔 대로 진행</button>';
+    if (S.admin) h += '<button class="btn push" data-act="qedit" data-id="' + q.id + '">질문 고치기</button>';
+    h += '</div>';
+  } else {
+    if (other) h += '<div class="warn">' + esc(shown(ed.name)) + '님도 지금 이 질문에 답을 쓰고 계십니다. 답이 겹치지 않게 서로 말씀을 맞춰 주시면 감사하겠습니다.</div>';
+    var c = S.conflict[q.id];
+    if (c) {
+      h += '<div class="warn">방금 <b>' + esc(c.by || '다른 분') + '</b>님이 먼저 답을 저장했습니다.' + (c.answer ? '<div class="ans">' + esc(c.answer) + '</div>' : ' (답을 지웠습니다)') + '어떻게 하시겠습니까?</div>';
+      h += '<div class="row"><button class="btn main" data-act="append" data-id="' + q.id + '">그 답 밑에 내 답 덧붙이기</button>';
+      h += '<button class="btn red" data-act="force" data-id="' + q.id + '">내 답으로 덮어쓰기</button>';
+      h += '<button class="btn" data-act="close" data-id="' + q.id + '">내 답 버리기</button></div>';
+    }
+    var bz = S.busy[q.id];
+    h += '<textarea data-id="' + q.id + '" placeholder="여기에 답을 편하게 적어 주시면 됩니다">' + esc(S.drafts[q.id] || '') + '</textarea>';
+    h += attHtml(S.dfiles[q.id] || [], q.id, !bz);
+    if (!c) {
+      h += '<div class="row"><button class="btn main save" data-act="save" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>' + (bz === true ? '저장 중…' : '저장') + '</button>';
+      h += '<button class="btn" data-act="close" data-id="' + q.id + '">취소</button>';
+      h += '<button class="btn" data-act="attach" data-id="' + q.id + '" style="margin-left:auto"' + (bz ? ' disabled' : '') + '>사진·파일 넣기</button></div>';
+      var em = S.err[q.id];
+      h += '<div class="msg' + (em ? ' bad' : '') + '">' + esc(bz === 'prep' ? '사진 준비 중…' : em || (has ? '글과 첨부를 모두 지우고 저장하면 답이 비워집니다.' : '컴퓨터에서는 스크린샷을 답 칸에 붙여 넣으셔도(⌘V) 됩니다.')) + '</div>';
+    }
+  }
+  return h + '</div>';
+}
+
+function exportCsv() {
+  var rows = [['분류', '질문', '답', '첨부', '작성자', '작성 시간']];
+  S.qs.forEach(function (q) {
+    var a = ans(q.id);
+    var att = fileList(a.files).map(function (f) { return f.meta.name; }).join(', ');
+    rows.push([q.cat, q.q, a.answer || '', att, hasAns(a) ? (a.by || '') : '', a.at ? new Date(a.at).toLocaleString('ko-KR') : '']);
+  });
+  var csv = '﻿' + rows.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = TITLE + ' 답.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ---------- 운영진 모드(제목을 10번 누르면): 질문 더하기·고치기·지우기, '먼저 읽어 주세요' 글 고치기 ----------
+var taps = 0, lastTap = 0;
+function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
+function qform(key) {
+  var e = S.qe[key], isNew = key === '__new', er = S.qerr[key];
+  var h = '<div class="qedit"><label for="qe-c-' + key + '">분류</label><input id="qe-c-' + key + '" data-qe="' + key + '" data-k="cat" list="cats" maxlength="60" value="' + esc(e.cat) + '" placeholder="예: 가. 꼭 먼저">';
+  h += '<label for="qe-q-' + key + '">질문</label><textarea id="qe-q-' + key + '" data-qe="' + key + '" data-k="q" maxlength="1000">' + esc(e.q) + '</textarea>';
+  h += '<label for="qe-n-' + key + '">설명 줄 (한 줄에 하나, 없어도 됨)</label><textarea id="qe-n-' + key + '" data-qe="' + key + '" data-k="notes" maxlength="2000" placeholder="예: 여쭙는 까닭: …">' + esc(e.notes) + '</textarea>';
+  h += '<div class="row"><button class="btn main" data-act="qsave" data-id="' + key + '">' + (isNew ? '질문 더하기' : '질문 저장') + '</button><button class="btn" data-act="qcancel" data-id="' + key + '">취소</button>';
+  if (!isNew) h += '<button class="btn red push" data-act="qdel" data-id="' + key + '">질문 지우기</button>';
+  h += '</div><div class="msg' + (er ? ' bad' : '') + '">' + esc(er || (S.fromFb ? '' : '처음 저장하면 질문 목록이 페이지 저장소로 옮겨지고, 그 뒤로는 여기서 고친 목록을 씁니다.')) + '</div></div>';
+  return h;
+}
+function nextId() {
+  var n = 0;
+  S.qs.map(function (q) { return q.id; }).concat(Object.keys(S.answers)).forEach(function (k) { var m = /^q(\d+)$/.exec(k); if (m) n = Math.max(n, +m[1]); });
+  return 'q' + (n + 1);
+}
+function saveQs(list, notice) {
+  if (DEMO) { S.qs = list; S.notice = notice; S.fromFb = true; demo.qset = { questions: list, notice: notice }; return Promise.resolve(); }
+  return fb.saveQs({ json: JSON.stringify({ notice: notice, questions: list }), at: Date.now(), by: me().slice(0, 30) });
+}
+function qsave(key) {
+  var e = S.qe[key], cat = e.cat.trim(), qt = e.q.trim();
+  if (!cat || !qt) { S.qerr[key] = !cat ? '분류가 비어 있습니다. 분류를 적으시면 저장할 수 있습니다' : '질문이 비어 있습니다. 질문을 적으시면 저장할 수 있습니다'; render(); return; }
+  var item = { id: key === '__new' ? nextId() : key, cat: cat, q: qt, notes: e.notes.split('\n').map(function (s) { return s.trim(); }).filter(Boolean) };
+  var list = S.qs.map(function (x) { return x.id === key ? item : x; });
+  if (key === '__new') {
+    var at = -1; list.forEach(function (x, i) { if (x.cat === cat) at = i; });
+    if (at < 0) list.push(item); else list.splice(at + 1, 0, item);
+  }
+  saveQs(list, S.notice).then(function () { delete S.qe[key]; delete S.qerr[key]; toast(key === '__new' ? '질문을 더했습니다' : '질문을 저장했습니다'); render(); })
+    .catch(function (err) { S.qerr[key] = '저장하지 못했습니다: ' + err.message; render(); });
+}
+function hourList(s) { return String(s || '').split(',').filter(Boolean).map(Number).filter(function (h) { return h >= 0 && h < 24; }).sort(function (a, b) { return a - b; }); }
+function openSheet() {
+  S.admin = true; store('qp_admin', '1'); S.sheetNotice = S.notice.join('\n\n'); S.sheetHours = hourList(S.hours); render(); drawSheet(); $sheet.classList.add('on');
+}
+function drawSheet(msg) {
+  var h = '<div class="sheet-in"><button class="sheet-x" data-s="close" aria-label="닫기">✕</button><h3>운영진 모드</h3>';
+  h += '<p>이 기기에서 질문마다 \'질문 고치기\' 단추와 맨 아래 \'질문 더하기\' 단추가 보입니다.</p>';
+  h += '<h3 style="margin-top:16px">\'먼저 알아 두실 것\' 글</h3><p>맨 위 상자에 보이는 글입니다. 빈 줄로 문단을 나눕니다. 모두 지우고 저장하면 상자가 사라집니다.</p>';
+  h += '<textarea id="sheet-notice" maxlength="5000">' + esc(S.sheetNotice) + '</textarea>';
+  h += '<div class="row"><button class="btn main" data-s="save">글 저장</button><button class="btn push" data-s="close">닫기</button></div>';
+  h += '<div class="msg">' + esc(msg || '') + '</div>';
+  var hs = S.sheetHours;
+  h += '<h3 style="margin-top:18px">알림 시간</h3>';
+  h += '<p>고른 시간(한국 시간, 정시)마다 그사이 새로 달리거나 고쳐진 답 수를 휴대폰으로 한 번에 보냅니다. 그사이 답이 없으면 보내지 않습니다. 맥이 1분마다 확인해 정한 시간에 맞춰 보내고, 맥이 모두 꺼져 있으면 GitHub이 대신 보내 늦을 수 있습니다.</p>';
+  h += '<div class="hours">';
+  for (var i = 0; i < 24; i++) h += '<button data-s="hour" data-v="' + i + '" class="' + (hs.indexOf(i) >= 0 ? 'on' : '') + '">' + i + '시</button>';
+  h += '</div><p>' + (hs.length ? '지금 고른 시간: 매일 ' + hs.map(function (x) { return x + '시'; }).join(' · ') : '고른 시간이 없어 알림이 가지 않습니다.') + '</p>';
+  h += '<div class="row"><button class="btn main" data-s="hsave">시간 저장</button><button class="btn" data-s="test">시험 알림 보내기</button></div>';
+  h += '<div class="msg">' + esc(S.hmsg || '') + '</div>';
+  h += '<p style="margin-top:14px">휴대폰 ntfy 앱에서 아래 주제를 구독하면 알림을 받습니다.</p><div class="topic">' + esc(NTFY) + '</div>';
+  h += '<div class="row" style="margin-top:14px"><button class="btn" data-s="off">이 기기에서 운영진 모드 끄기</button></div>';
+  $sheet.innerHTML = h + '</div>';
+}
+$sheet.addEventListener('input', function (e) { if (e.target.id === 'sheet-notice') S.sheetNotice = e.target.value; });
+$sheet.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-s]'); if (!b) return;
+  var s = b.dataset.s;
+  S.hmsg = '';
+  var hdone = function (m) { S.hmsg = m; drawSheet(); };
+  if (s === 'hour') {
+    var v = +b.dataset.v, hi = S.sheetHours.indexOf(v);
+    if (hi >= 0) S.sheetHours.splice(hi, 1); else S.sheetHours.push(v);
+    S.sheetHours.sort(function (a, b) { return a - b; }); drawSheet();
+  } else if (s === 'hsave') {
+    var val = S.sheetHours.join(',');
+    (DEMO ? Promise.resolve() : fb.setHours(val)).then(function () { S.hours = val; hdone('저장했습니다'); }).catch(function (err) { hdone('저장하지 못했습니다: ' + err.message); });
+  } else if (s === 'test') {
+    if (DEMO || !NTFY) { hdone('시험 화면에서는 보내지 않습니다'); return; }
+    // ntfy가 거절해도(429 하루 한도 등) fetch는 성공으로 끝나니 응답 번호를 본다
+    fetch('https://ntfy.sh/' + NTFY, { method: 'POST', body: TITLE + ': 시험 알림입니다', headers: { Tags: 'bell', Click: location.href.split('?')[0] } })
+      .then(function (r) { hdone(r.ok ? '보냈습니다. 휴대폰에서 알림을 확인하시면 됩니다' : r.status === 429 ? '보내지 못했습니다: 이 인터넷의 하루 알림 한도(250개)가 찼습니다' : '보내지 못했습니다(ntfy 응답 ' + r.status + ')'); })
+      .catch(function () { hdone('인터넷 연결이 잠시 끊겨 보내지 못했습니다. 연결된 뒤 다시 눌러 주시면 감사하겠습니다'); });
+  } else if (s === 'save') {
+    var notice = S.sheetNotice.split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    saveQs(S.qs, notice).then(function () { S.notice = notice; render(); drawSheet('저장했습니다'); }).catch(function (err) { drawSheet('저장하지 못했습니다: ' + err.message); });
+  } else if (s === 'off') {
+    S.admin = false; S.qe = {}; store('qp_admin', null); $sheet.classList.remove('on'); render();
+  } else if (s === 'close') { $sheet.classList.remove('on'); }
+});
+
+// ---------- 누르기 ----------
+$app.addEventListener('input', function (e) {
+  if (e.target.dataset.qe) { S.qe[e.target.dataset.qe][e.target.dataset.k] = e.target.value; return; }
+  if (e.target.tagName === 'TEXTAREA') S.drafts[e.target.dataset.id] = e.target.value;
+});
+$app.addEventListener('paste', function (e) {
+  var fs = e.clipboardData && e.clipboardData.files;
+  if (fs && fs.length && e.target.tagName === 'TEXTAREA') { e.preventDefault(); addFiles(e.target.dataset.id, fs); }
+});
+var pickFor = null;
+$pick.addEventListener('change', function () { addFiles(pickFor, $pick.files).then(function () { $pick.value = ''; }); });
+
+$app.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-act]'); if (!b) return;
+  var act = b.dataset.act, id = b.dataset.id;
+  if (act === 'title') {
+    var now = Date.now(); taps = now - lastTap < 1500 ? taps + 1 : 1; lastTap = now;
+    if (taps >= 10) { taps = 0; openSheet(); }
+  } else if (act === 'qedit' || act === 'qnew') {
+    var key = act === 'qnew' ? '__new' : id, q0 = act === 'qnew' ? { cat: (S.qs[S.qs.length - 1] || {}).cat || '', q: '', notes: [] } : S.qs.filter(function (x) { return x.id === id; })[0];
+    S.qe[key] = { cat: q0.cat || '', q: q0.q || '', notes: (q0.notes || []).join('\n') }; delete S.qerr[key]; render();
+    var f = document.getElementById('qe-q-' + key); if (f) f.focus();
+  } else if (act === 'qcancel') {
+    delete S.qe[id]; delete S.qerr[id]; render();
+  } else if (act === 'qsave') {
+    qsave(id);
+  } else if (act === 'qdel') {
+    if (!window.confirm('이 질문을 지우시겠습니까? 이미 받은 답도 화면에서 사라집니다.')) return;
+    var rest = S.qs.filter(function (x) { return x.id !== id; });
+    saveQs(rest, S.notice).then(function () { delete S.qe[id]; toast('질문을 지웠습니다'); render(); }).catch(function (err) { toast('지우지 못했습니다: ' + err.message); });
+  } else if (act === 'rename') {
+    var n = window.prompt('이름 (답 옆에 표시됩니다. 비우시면 익명)', S.name);
+    if (n !== null) { S.name = n.trim().slice(0, 30); store('qp_name', S.name || null); render(); }
+  } else if (act === 'filter') {
+    S.filter = b.dataset.v; render(); window.scrollTo(0, 0);
+  } else if (act === 'export') {
+    exportCsv();
+  } else if (act === 'attach') {
+    pickFor = id; $pick.click();
+  } else if (act === 'unattach') {
+    S.dfiles[id] = (S.dfiles[id] || []).filter(function (f) { return f.id !== b.dataset.f; }); delete S.err[id]; render();
+  } else if (act === 'view') {
+    view(id, b.dataset.f, b.dataset.d === '1');
+  } else if (act === 'open') {
+    var cur = ans(id).answer || '';
+    S.open[id] = true; S.drafts[id] = cur; S.bases[id] = cur; delete S.conflict[id];
+    S.dfiles[id] = fileList(ans(id).files); S.bfiles[id] = Object.keys(ans(id).files || {}); S.bwas[id] = hasAns(ans(id)); delete S.err[id];
+    claim(id); render();
+    var t = $app.querySelector('textarea[data-id="' + id + '"]'); if (t) t.focus();
+  } else if (act === 'close') {
+    delete S.open[id]; delete S.drafts[id]; delete S.conflict[id]; delete S.dfiles[id]; delete S.err[id];
+    release(id); render();
+  } else if (act === 'save' || act === 'force') {
+    save(id, act === 'force');
+  } else if (act === 'dflt') {
+    var q0 = S.qs.filter(function (x) { return x.id === id; })[0], dv = q0 && defaultOf(q0);
+    if (!dv || hasAns(ans(id))) return;
+    S.open[id] = true; S.drafts[id] = '적어 둔 대로: ' + dv; S.bases[id] = ''; S.dfiles[id] = []; S.bfiles[id] = []; S.bwas[id] = false;
+    save(id, false);
+  } else if (act === 'append') {
+    var c = S.conflict[id];
+    S.drafts[id] = (c.answer ? c.answer + '\n\n' : '') + '(' + me() + ') ' + (S.drafts[id] || '');
+    S.dfiles[id] = fileList(c.files).concat((S.dfiles[id] || []).filter(function (f) { return !(c.files && c.files[f.id]); }));
+    S.bfiles[id] = Object.keys(c.files || {});
+    S.bases[id] = c.answer; delete S.conflict[id];
+    save(id, false);
+  }
+});
+
+// 휴대폰 알림은 여기서 보내지 않는다. 고른 시간에만 저장소 .github/request_digest.py가 모아 보낸다(2026-11-25 저자 '내가 선택한 시간에만').
+function save(id, force) {
+  S.busy[id] = true; render();
+  var text = (S.drafts[id] || '').trim(), base = S.bases[id], after = !!(text || (S.dfiles[id] || []).length);
+  saveAnswer(id, text, base, force).then(function (d) {
+    S.busy[id] = false;
+    if (d.ok) { delete S.open[id]; delete S.drafts[id]; delete S.conflict[id]; delete S.dfiles[id]; toast('저장했습니다'); render(); return; }
+    S.conflict[id] = { answer: d.answer, by: d.by, files: d.files }; render();
+  }).catch(function (err) { S.busy[id] = false; toast((err && err.message ? '저장하지 못했습니다(' + err.message + '). ' : '인터넷 연결이 잠시 끊겨 저장하지 못했습니다. ') + '다시 눌러 주시면 감사하겠습니다'); render(); });
+}
+
+// 1분마다 다시 그려 '3분 전' 같은 시간과 작성 중 표시를 새로 맞춘다
+setInterval(function () { if (!Object.keys(S.open).length && !Object.keys(S.qe).length) render(); }, 60000);
+
+// ---------- 시험용 가짜 저장소 (?demo) ----------
+var demo = null;
+function demoConnect() {
+  var db = {
+    q1: { answer: '시험 답', by: '홍길동', at: Date.now() - 600000 },
+    q2: { editing: { name: '김철수', at: Date.now() } }
+  };
+  function push() { S.answers = JSON.parse(JSON.stringify(db)); S.live = true; render(); }
+  demo = {
+    db: db, blobs: {}, qset: null,
+    claim: function (id, v) { db[id] = db[id] || {}; db[id].editing = v; push(); },
+    release: function (id, n) { if (db[id] && db[id].editing && db[id].editing.name === n) delete db[id].editing; push(); },
+    save: function (id, text, base, force, files) {
+      return new Promise(function (res) { setTimeout(function () {
+        var cur = db[id] || {};
+        if (!force && (cur.answer || '') !== (base || '')) return res({ ok: false, conflict: true, answer: cur.answer || '', by: cur.by || '', files: cur.files || null });
+        if (text || files) { db[id] = { by: me(), at: Date.now() }; if (text) db[id].answer = text; if (files) db[id].files = files; } else delete db[id];
+        push(); res({ ok: true });
+      }, 150); });
+    }
+  };
+  setTimeout(push, 100);
+}
+var DEMO_QS = { notice: ['https://example.com/', '시험용 안내 글입니다. questions.json의 notice가 여기에 나옵니다.'], questions: [
+  { id: 'q1', cat: '가. 꼭 먼저', q: '시험 질문 1: 이미 답이 달린 질문', notes: ['여쭙는 까닭: 설명 줄은 이렇게 보입니다'] },
+  { id: 'q2', cat: '가. 꼭 먼저', q: '시험 질문 2: 다른 분이 쓰는 중', notes: ['답이 없으면: 기본값을 이렇게 적어 둡니다'] },
+  { id: 'q3', cat: '나. 시간 될 때', q: '시험 질문 3: 아직 답 없음', notes: [] },
+  { id: 'q4', cat: '나. 시간 될 때', q: '시험 질문 4: 기본값이 적힌 질문', notes: ['여쭙는 까닭: 홈 첫 화면에 나옵니다', '답이 없으면: 6명으로 둡니다'] } ] };
+
+// ---------- 시작 ----------
+S.name = load('qp_name'); S.admin = load('qp_admin') === '1';
+render();
+// questions.json 과 Firebase 연결을 함께 시작한다(차례로 하면 그만큼 늦다)
+setTimeout(function () { if (S.dead) return; S.slow = true; render(); }, 4000);
+connect().catch(function (err) { S.slow = true; toast('답을 불러오지 못했습니다: ' + (err && err.message)); render(); });
+(DEMO ? Promise.resolve(DEMO_QS) : fetch('questions.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }))
+  .then(function (d) { if (!S.fromFb) { S.qs = d.questions; S.notice = d.notice || []; } render(); })
+  .catch(function (err) { if (!S.qs) { S.dead = true; $app.innerHTML = '<div class="gate"><p>불러오지 못했습니다: ' + esc(err && err.message) + '</p></div>'; } });
+window.__qp = { S: S, demo: function () { return demo; }, addFiles: addFiles }; // 점검용
+</script>
+</body>
+</html>
