@@ -33,7 +33,18 @@ h1 { margin: 0; font: 700 clamp(28px, 5vw, 40px)/1.15 "Gowun Batang", serif; let
 .wrap { max-width: 1000px; margin: 0 auto; padding: 0 20px 56px }
 #app { display: flex; flex-direction: column; gap: 18px }
 
-.total { margin-bottom: 8px }
+.todo { background: var(--paper); border-radius: 18px; padding: 18px 22px; border: 1px solid var(--line) }
+.todo.has { border: 2px solid var(--s-new); box-shadow: 0 12px 26px -18px rgba(15,61,42,.45) }
+.todo h2 { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 700 20px/1.3 "Gowun Batang", serif }
+.todo h2 b { font-size: 28px; color: var(--s-new); font-variant-numeric: tabular-nums }
+.todo h2 small { font: 400 13px "IBM Plex Sans KR", sans-serif; color: var(--muted) }
+.todo .sub { display: block; font-size: 12px; color: var(--muted); margin: 2px 0 0 }
+.tlist { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column }
+.tlist li { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--row) }
+.tlist li:first-child { border-top: 0 }
+.tlist .tx { min-width: 0 } .tlist .tx b { font-weight: 500; overflow-wrap: anywhere }
+.tlist a { font-size: 13px; font-weight: 600; color: var(--main); text-decoration: none; white-space: nowrap }
+.clear { margin: 6px 0 0; color: var(--muted); font-size: 14px }
 .stack { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--s-done) }
 .stack i { display: block; min-width: 0 }
 .keys { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; font-size: 13px; color: var(--muted) }
@@ -140,7 +151,7 @@ a.lbtn { display: inline-flex; align-items: center; justify-content: center; min
   .row.th { display: none }
   .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kd acts" "pg pg" "bar num"; gap: 8px 12px }
   .row > .kd { grid-area: kd } .row > .pg { grid-area: pg } .row > .bar { grid-area: bar } .row > .num { grid-area: num } .row > .acts { grid-area: acts }
-  .more { grid-column: 1 / -1 }
+  .todo { padding: 14px 16px } .tlist li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px } .tlist .tx { grid-column: 1 / -1; grid-row: 2 }
   .dl { padding: 16px } .kinds { grid-template-columns: minmax(0, 1fr) }
 }
 </style>
@@ -309,8 +320,6 @@ function row(p) {
     h += '<div class="pg"><b>' + esc(p.title) + '</b>' + (c.new ? '<span class="badge r">새 ' + c.new + '</span>' : '') + '<span class="sub">' + esc(sub) + '</span></div>' +
       '<div class="bar" aria-hidden="true"><i class="s-new" style="width:' + pct(c.new) + '"></i><i class="s-doing" style="width:' + pct(c.doing) + '"></i><i class="s-done" style="width:' + pct(c.done) + '"></i></div>' +
       '<div class="num">새 <b>' + c.new + '</b>, 하는 중 <b>' + c.doing + '</b>, 끝 <b>' + c.done + '</b></div>' + acts;
-    if (open.length) h += '<ul class="more">' + open.slice(0, 3).map(function (r) { return '<li><span class="t">' + esc((r.status === 'doing' ? '하는 중 ' : '') + ago(r.at)) + '</span><span class="x">' + esc(cut(r.text, 70)) + '</span></li>' }).join('') +
-      (open.length > 3 ? '<li><span class="t"></span><span class="x">외 ' + (open.length - 3) + '건</span></li>' : '') + '</ul>';
     return h + '</div>';
   }
   var qs = p.qs || [], n = qDone(p), tot = qs.length, left = qs.filter(function (q) { return !has(p, q) });
@@ -319,8 +328,6 @@ function row(p) {
     '<span class="sub">' + esc(!tot ? '질문 없음' : n === tot ? '다 참, 마지막 답 ' + ago(lastA) : lastA ? '마지막 답 ' + ago(lastA) : '아직 답 없음') + '</span></div>' +
     '<div class="bar q" aria-hidden="true"><i style="width:' + (tot ? (n / tot * 100).toFixed(2) : 0) + '%"></i></div>' +
     '<div class="num"><b>' + n + '</b> / ' + tot + ' 답</div>' + acts;
-  if (left.length && left.length < tot) h += '<ul class="more">' + left.slice(0, 3).map(function (q) { return '<li><span class="t">' + esc(q.id) + ' 빈칸</span><span class="x">' + esc(cut(q.q, 70)) + '</span></li>' }).join('') +
-    (left.length > 3 ? '<li><span class="t"></span><span class="x">외 ' + (left.length - 3) + '개</span></li>' : '') + '</ul>';
   return h + '</div>';
 }
 var TH = '<div class="row th" aria-hidden="true"><span>종류</span><span>페이지</span><span>진행</span><span>숫자</span><span></span></div>';
@@ -348,11 +355,23 @@ function render() {
     var wa = groups[a].some(function (p) { return work(p) > 0 }), wb = groups[b].some(function (p) { return work(p) > 0 });
     return wa === wb ? String(names[a] || a).localeCompare(String(names[b] || b), 'ko') : (wa ? -1 : 1);
   });
-  var sum = t.new + t.doing + t.wait + t.done + t.ans, w = function (n) { return sum ? (n / sum * 100).toFixed(2) + '%' : '0' };
-  var h = '<div class="total"><div class="stack" aria-hidden="true"><i class="s-new" style="width:' + w(t.new) + '"></i><i class="s-doing" style="width:' + w(t.doing) + '"></i><i class="s-wait" style="width:' + w(t.wait) + '"></i><i class="s-done" style="width:' + w(t.done + t.ans) + '"></i></div>' +
-    '<div class="keys"><span class="' + (t.new ? 'hotk' : '') + '"><i class="sw s-new"></i>새 요청 <b>' + t.new + '</b></span><span><i class="sw s-doing"></i>하는 중 <b>' + t.doing + '</b></span>' +
-    '<span class="' + (t.wait ? 'hotk' : '') + '"><i class="sw s-wait"></i>빈 질문 <b>' + t.wait + '</b></span><span><i class="sw s-done"></i>끝낸 요청 <b>' + t.done + '</b></span><span>받은 답 <b>' + t.ans + '</b></span>' +
-    '<span>프로젝트 <b>' + keys.length + '</b></span><span>페이지 <b>' + live.length + '</b></span></div></div>';
+  // 맨 위는 처리할 것만(2026-12-09 저자 "맨 위에는 처리 안 된 거만"): 새·하는 중 요청은 한 건씩, 빈 질문은 페이지마다 한 줄. 끝난 숫자는 장 안에만
+  var todo = [];
+  live.forEach(function (p) {
+    if (p.err) return;
+    if (p.kind === 'request') Object.keys(p.reqs || {}).forEach(function (id) { var r = p.reqs[id]; if (r && r.status !== 'done') todo.push({ p: p, r: r, rank: r.status === 'doing' ? 1 : 0, at: r.at || 0 }) });
+    else { var n = (p.qs || []).length - qDone(p); if (n) todo.push({ p: p, n: n, rank: 2, at: 0 }) }
+  });
+  todo.sort(function (a, b) { return a.rank - b.rank || b.at - a.at });
+  var MAX = 12, item = function (x) {
+    var p = x.p, where = esc(names[p.group] || p.group) + ', ' + esc(p.title);
+    if (x.r) return '<li><span class="kd r">' + IC_R + '요청</span><div class="tx"><b>' + esc(cut(x.r.text, 90) || '(글 없이 첨부만)') + '</b><span class="sub">' + (x.r.status === 'doing' ? '하는 중, ' : '') + esc(ago(x.r.at)) + ', ' + where + '</span></div><a href="' + esc(p.href) + '" target="_blank" rel="noopener">열기 ↗</a></li>';
+    var left = (p.qs || []).filter(function (q) { return !has(p, q) });
+    return '<li><span class="kd q">' + IC_Q + '질문</span><div class="tx"><b>빈칸 ' + x.n + '개: ' + esc(cut(left.slice(0, 2).map(function (q) { return q.q }).join(' / '), 80)) + '</b><span class="sub">' + where + '</span></div><a href="' + esc(p.href) + '" target="_blank" rel="noopener">열기 ↗</a></li>';
+  };
+  var h = '<section class="todo' + (todo.length ? ' has' : '') + '"><h2>처리할 것 <b>' + (t.new + t.doing + t.wait) + '</b><small>새 요청 ' + t.new + '건, 하는 중 ' + t.doing + '건, 빈 질문 ' + t.wait + '개</small></h2>' +
+    (todo.length ? '<ul class="tlist">' + todo.slice(0, MAX).map(item).join('') + '</ul>' + (todo.length > MAX ? '<p class="sub">외 ' + (todo.length - MAX) + '건은 아래 장에서 보시면 됩니다.</p>' : '')
+      : '<p class="clear">처리할 것이 없습니다. 새 요청과 빈 질문이 생기면 여기에 모입니다.</p>') + '</section>';
   if (regErr) h += '<p class="warn">' + esc(regErr) + '</p>';
   if (!live.length) h += '<p class="empty">아직 페이지가 없습니다.' + (admin ? ' 위 \'새 페이지\'로 만드시면 됩니다.' : '') + '</p>';
   h += keys.map(function (k) { return book(k, groups[k], names[k] || k, true) }).join('');
