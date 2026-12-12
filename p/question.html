@@ -32,6 +32,8 @@
   .ttl { cursor: default; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   .who { float: right; font-size: 13px; color: var(--sub); font-weight: 400; margin-top: 3px; }
   .who button { font-size: 13px; padding: 0 0 0 6px; border: 0; background: none; color: var(--sub); }
+  /* 관리자로 로그인된 기기(모음 페이지 로그인 또는 제목 10번)에서만 보이는 설정 열기 단추(2026-12-13 저자 "이름 10번 클릭하는 게 아니라 관리 버튼") */
+  .who .mgr { display: inline-block; height: 22px; line-height: 20px; padding: 0 9px; margin-right: 8px; vertical-align: middle; position: relative; top: -1px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font-weight: 600; }
   .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--accent); }
   .count { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 14px; color: var(--sub); }
@@ -462,7 +464,7 @@ function render() {
   var done = items.filter(function (q) { return hasAns(ans(q.id)); }).length;
   var pct = total ? Math.round(done / total * 100) : 0;
   var h = '<header class="top"><div class="in">';
-  h += '<h1><span class="ttl" data-act="title">' + esc(TITLE) + '</span> <span class="who">' + (S.name ? esc(S.name) + '<button data-act="rename">이름 바꾸기</button>' : '<button data-act="rename">이름 넣기</button>') + '</span></h1>';
+  h += '<h1><span class="ttl" data-act="title">' + esc(TITLE) + '</span> <span class="who">' + (S.admin ? '<button class="mgr" data-act="admin">관리</button>' : '') + (S.name ? esc(S.name) + '<button data-act="rename">이름 바꾸기</button>' : '<button data-act="rename">이름 넣기</button>') + '</span></h1>';
   h += '<div class="bar"><i style="width:' + pct + '%"></i></div>';
   h += '<div class="count"><span><b>' + done + '</b> / ' + total + ' 작성됨 · 남은 ' + (total - done) + '</span>';
   h += '<span class="seg"><button data-act="filter" data-v="all" class="' + (S.filter === 'all' ? 'on' : '') + '">전체</button>';
@@ -676,7 +678,9 @@ $pick.addEventListener('change', function () { addFiles(pickFor, $pick.files).th
 $app.addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]'); if (!b) return;
   var act = b.dataset.act, id = b.dataset.id;
-  if (act === 'title') {
+  if (act === 'admin') {
+    openSheet();
+  } else if (act === 'title') {
     var now = Date.now(); taps = now - lastTap < 1500 ? taps + 1 : 1; lastTap = now;
     if (taps >= 10) { taps = 0; openSheet(); }
   } else if (act === 'qedit' || act === 'qnew') {
