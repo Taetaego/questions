@@ -491,7 +491,7 @@ function render() {
 
   var h = '<header class="top"><div class="in">';
   h += '<h1><span class="ttl" data-act="title">' + esc(TITLE) + '</span>' + (S.until ? '<span class="pd" id="period">' + periodText() + '</span>' : '') + ' <span class="who">' + (S.admin ? '<button class="mgr" data-act="admin">관리</button>' : '') + (S.name ? esc(S.name) + '<button data-act="rename">이름 바꾸기</button>' : '<button data-act="rename">이름 넣기</button>') + '</span></h1>';
-  h += '<div class="count"><span>남은 요청 <b>' + (c.new + c.doing) + '</b> · 끝 ' + c.done + '</span>';
+  h += '<div class="count"><span>' + (S.live ? '남은 요청 <b>' + (c.new + c.doing) + '</b> · 끝 ' + c.done : '') + '</span>';   // 목록이 오기 전이나 못 받았을 때는 0건이라고 적지 않는다
   h += '<span class="seg"><button data-act="filter" data-v="open" class="' + (flt === 'open' ? 'on' : '') + '">남은 것</button>';
   h += '<button data-act="filter" data-v="all" class="' + (flt === 'all' ? 'on' : '') + '">전체</button></span></div>';
   h += '</div></header><div class="wrap">';
