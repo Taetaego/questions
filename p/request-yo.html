@@ -80,6 +80,9 @@
     border: 1px solid var(--line); border-radius: 8px; resize: vertical; background: #fff; color: var(--ink); display: block;
   }
   textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+  /* 저장하는 동안 잠긴 글 칸(2026-12-23 저자). 테두리 굵기와 여백은 그대로라서 잠기고 풀릴 때 아무것도 밀리지 않는다 */
+  textarea[readonly], input[readonly] { background: var(--tint); color: var(--sub); }
+  textarea[readonly]:focus, input[readonly]:focus { outline: 1px solid var(--sub); }
   .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
   button { font: inherit; cursor: pointer; }
   .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 9px 16px; font-size: 15px; }
@@ -321,6 +324,7 @@ async function addFiles(list, target) {
   list = Array.prototype.slice.call(list || []);
   var e = target ? S.ed[target] : null;
   if (!list.length || (target && !e)) return;
+  if (e ? e.busy === 'save' : S.busy && S.busy !== 'prep') return;   // 저장하는 동안 붙여 넣은 파일은 저장되지 않으니 받지 않는다
   var cur = e ? e.files : S.files, setErr = function (m) { if (e) e.err = m; else S.err = m; };
   if (cur.length + list.length > MAX_FILES) { setErr('첨부는 요청 하나에 ' + MAX_FILES + '개까지예요'); render(); return; }
   setErr(''); if (e) e.busy = 'prep'; else S.busy = 'prep'; render();
@@ -473,7 +477,8 @@ async function esave(id) {
     var v = { text: text || null, files: map };
     if (DEMO) demo.edit(id, v); else await fb.editReq(id, v);
     gone.forEach(function (k) { if (DEMO) delete demo.blobs[k]; else fb.delBlob(k); });
-    delete S.ed[id]; toast('고친 내용을 저장했어요'); render();
+    if (S.ed[id] === e) delete S.ed[id];   // 저장하는 동안 취소하고 다시 연 칸은 닫지 않는다
+    toast('고친 내용을 저장했어요'); render();
   } catch (err) { console.error(err); e.busy = ''; e.err = SAY.save; render(); }
 }
 
@@ -495,6 +500,7 @@ function drawAround(h) {
     while (b.nextSibling) a.parentNode.append(b.nextSibling);
     if (a !== box) a.className = b.className;
   }
+  box.readOnly = twin.readOnly;   // 저장하는 동안 잠그고, 저장하지 못하면 푼다
   var see = window.visualViewport || { offsetTop: 0, height: window.innerHeight };   // 휴대폰 자판을 뺀, 지금 눈에 보이는 곳
   if (was < see.offsetTop + see.height) window.scrollBy(0, box.getBoundingClientRect().top - was);   // 글 칸이 화면 아래로 벗어나 있으면 지금 보는 것이 움직이지 않게 그대로 둔다
   return true;
@@ -522,14 +528,15 @@ function render() {
     if (S.note) h += '<details class="note" id="note-d"' + (S.noteOpen ? ' open' : '') + '><summary><span class="nh">알려 드려요</span><span class="nprev">' + esc(mdPlain(S.note.split('\n').filter(function (x) { return x.trim(); })[0])) + '</span><span class="nmore">' + (S.noteOpen ? '접기' : '펼치기') + '</span></summary>' + md(S.note) + '</details>';
 
     // 새 요청 쓰기
-    var busy = !!S.busy;
+    // 저장을 누른 뒤에 이어 쓴 글은 저장되지 않고 칸이 닫힐 때 사라져서, 저장하는 동안 글 칸을 잠근다(2026-12-23 저자 '저장하는 동안 칸 잠그는 걸로 고고'). 사진을 준비하는 동안은 계속 쓸 수 있다
+    var busy = !!S.busy, lock = busy && S.busy !== 'prep';
     // 요청 안내는 늘 보이게 고정(2026-11-23 저자 '맨 위 한마디보다 안내문구가 항상 볼 수 있게'). 접지 않고 설정과 상관없이 그린다
     h += '<div class="note" id="rq-guide"><div class="nh">요청 전에 읽어 주세요</div><p>보내 주신 요청은 <b>영업일(주말·공휴일 빼고) 기준 5일 안에</b> 처리해 드려요.\n현재 여러 프로젝트를 동시에 진행하고 있어서, 요청은 들어온 순서대로 모아 정해진 일정에 맞춰 반영하고 있어요 🥲\n화면을 한 번 쭉 둘러보시고 고칠 점을 <b>모아서 한 번에</b> 올려 주시면 훨씬 빨리 반영할 수 있어요!\n수정 기간 안에 남겨 주신 요청까지 꼭 처리할게요 🙂\n\n이 페이지는 링크를 아는 분이면 누구나 볼 수 있어요. 스크린샷에 회원 이름·연락처·생년월일 같은 개인정보가 보이면 <b>가리고</b> 올려 주세요 🙏</p></div>';
     h += '<h2>새 요청</h2><div class="card" id="rq-form">';
     // 어느 화면 이야기인지 한 번 누르기(2026-11-20 저자 '어 해', 무기고 Catalyst '고르게 하기'). 안 골라도 됨. 목록은 설정 창에서
     var scs = screenList();
     if (scs.length) h += '<div class="chips" aria-label="어느 화면인지(안 골라도 돼요)">' + scs.map(function (x) { return '<button data-act="scr" data-v="' + esc(x) + '" class="' + (S.screen === x ? 'on' : '') + '">' + esc(x) + '</button>'; }).join('') + '</div>';
-    h += '<textarea id="rq-text" placeholder="바꾸거나 더하면 좋을 것을 적어 주세요. 스크린샷을 같이 넣으면 빨리 알아볼 수 있어요.">' + esc(S.text) + '</textarea>';
+    h += '<textarea id="rq-text"' + (lock ? ' readonly' : '') + ' placeholder="바꾸거나 더하면 좋을 것을 적어 주세요. 스크린샷을 같이 넣으면 빨리 알아볼 수 있어요.">' + esc(S.text) + '</textarea>';
     h += attHtml(S.files, 'draft', !busy);
     h += '<div class="row"><button class="btn" data-act="attach"' + (busy ? ' disabled' : '') + '>사진·파일 넣기</button>';
     h += '<button class="btn main send push" data-act="send"' + (busy ? ' disabled' : '') + '>' + (S.busy === 'prep' ? '사진 준비 중' : (S.busy || '요청 보내기')) + '</button></div>';
@@ -550,7 +557,7 @@ function render() {
   $app.innerHTML = h;
   window.scrollTo(0, y);
   var t = focusId && document.getElementById(focusId);
-  if (t) { t.focus({ preventScroll: true }); try { t.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+  if (t && !t.readOnly) { t.focus({ preventScroll: true }); try { t.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
 }
 
 // 기간이 끝나면 맨 위 한마디, 요청 안내, 새 요청 칸 대신 이것만 나온다(2026-12-22 저자가 고른 글). left: 아직 처리 안 된 요청 수, n: 받은 요청 수
@@ -573,7 +580,7 @@ function card(r) {
   if (canEdit) h += '<button class="ebtn" data-act="eopen" data-id="' + r.id + '"' + (ed ? ' disabled' : '') + '>고치기</button>';
   h += '</div>';
   if (ed) {
-    h += '<div class="reply-edit"><textarea id="ed-' + r.id + '" data-eid="' + r.id + '" maxlength="5000">' + esc(ed.text) + '</textarea>';
+    h += '<div class="reply-edit"><textarea id="ed-' + r.id + '" data-eid="' + r.id + '" maxlength="5000"' + (ed.busy === 'save' ? ' readonly' : '') + '>' + esc(ed.text) + '</textarea>';
     h += attHtml(ed.files, 'ed:' + r.id, !ed.busy);
     h += '<div class="row"><button class="btn main" data-act="esave" data-id="' + r.id + '"' + (ed.busy ? ' disabled' : '') + '>고친 내용 저장</button>';
     h += '<button class="btn" data-act="attach" data-id="' + r.id + '"' + (ed.busy ? ' disabled' : '') + '>사진·파일 넣기</button>';
@@ -586,7 +593,7 @@ function card(r) {
   if (rp && !S.rOpen[r.id]) h += '<div class="reply"><div class="rh"><b>답글</b> · ' + ago(rp.at) + '</div>' + md(rp.text) + '</div>';
   if (S.admin && S.rOpen[r.id]) {
     var bz = S.rBusy[r.id];
-    h += '<div class="reply-edit"><textarea id="rp-' + r.id + '" data-rid="' + r.id + '" placeholder="무엇을 어떻게 고쳤는지 적어 주세요. 비우고 저장하면 답글이 지워집니다.">' + esc(S.rDraft[r.id] || '') + '</textarea>';
+    h += '<div class="reply-edit"><textarea id="rp-' + r.id + '" data-rid="' + r.id + '"' + (bz ? ' readonly' : '') + ' placeholder="무엇을 어떻게 고쳤는지 적어 주세요. 비우고 저장하면 답글이 지워집니다.">' + esc(S.rDraft[r.id] || '') + '</textarea>';
     h += '<div class="row"><button class="btn main" data-act="rsave" data-id="' + r.id + '"' + (bz ? ' disabled' : '') + '>답글 저장</button>';
     if (st !== 'done') h += '<button class="btn" data-act="rdone" data-id="' + r.id + '"' + (bz ? ' disabled' : '') + '>저장하고 끝으로</button>';
     h += '<button class="btn push" data-act="rclose" data-id="' + r.id + '">취소</button></div></div>';
@@ -634,22 +641,22 @@ function openSheet() {
   drawSheet(); $sheet.classList.add('on');
 }
 function drawSheet(msg) {
-  var hs = S.sheetHours, h = '<div class="sheet-in"><button class="sheet-x" data-s="close" aria-label="닫기">✕</button><h3>맨 위 한마디</h3>';
+  var ro = S.sheetBusy ? ' readonly' : '', hs = S.sheetHours, h = '<div class="sheet-in"><button class="sheet-x" data-s="close" aria-label="닫기">✕</button><h3>맨 위 한마디</h3>';
   h += '<p>적으면 페이지 맨 위(새 요청 위)에 모두에게 보입니다. 비우고 저장하면 사라집니다.</p>';
-  h += '<textarea id="sheet-note" maxlength="1000" placeholder="예: 이번 주는 회비 화면부터 고칩니다. 급한 건 카톡 주세요.">' + esc(S.sheetNote) + '</textarea>';
+  h += '<textarea id="sheet-note"' + ro + ' maxlength="1000" placeholder="예: 이번 주는 회비 화면부터 고칩니다. 급한 건 카톡 주세요.">' + esc(S.sheetNote) + '</textarea>';
   h += '<h3 style="margin-top:18px">화면 이름</h3>';
   h += '<p>쉼표로 나눠 적으면 새 요청 칸 위에 누르는 단추로 나옵니다(6개 이하가 좋아요). 비우면 안 나옵니다.</p>';
-  h += '<input id="sheet-screens" maxlength="300" placeholder="홈,일정,회원명단,회비,가입신청,기타" value="' + esc(S.sheetScreens) + '" style="width:100%;height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:0 12px">';
+  h += '<input id="sheet-screens"' + ro + ' maxlength="300" placeholder="홈,일정,회원명단,회비,가입신청,기타" value="' + esc(S.sheetScreens) + '" style="width:100%;height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:0 12px">';
   h += '<h3 style="margin-top:18px">수정 기간</h3>';
   h += '<p>끝나는 날을 숫자 8자리로 쓰면(예: 20261220) 그날 밤 12시까지 남은 시간이 제목 옆에 작게 \'수정 기간 29일 12시간\'처럼 보입니다. 12시가 지나면 새 요청 칸과 맨 위 한마디가 저절로 사라지고 \'무료 수정 기간 30일이 다 됐어요\' 안내가 나옵니다. 다시 열려면 날짜를 뒤로 미뤄 저장하고, 기간 없이 계속 받으려면 비우고 저장하면 됩니다.</p>';
-  h += '<input id="sheet-until" inputmode="numeric" maxlength="8" placeholder="20261220" value="' + esc(S.sheetUntil) + '" style="width:100%;height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:0 12px">';
+  h += '<input id="sheet-until"' + ro + ' inputmode="numeric" maxlength="8" placeholder="20261220" value="' + esc(S.sheetUntil) + '" style="width:100%;height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:0 12px">';
   h += '<h3 style="margin-top:18px">알림 시간</h3>';
   h += '<p>고른 시간(한국 시간, 정시)마다 그사이 들어온 새 요청 수를 휴대폰으로 한 번에 보냅니다. 새 요청이 없으면 보내지 않습니다. \'하는 중\'·\'끝\'으로 바꾼 요청은 알림 개수에 넣지 않습니다. 맥이 1분마다 확인해 정한 시간에 맞춰 보내고, 맥이 모두 꺼져 있으면 GitHub이 대신 보내 늦을 수 있습니다.</p>';
   h += '<div class="hours">';
   for (var i = 0; i < 24; i++) h += '<button data-s="hour" data-v="' + i + '" class="' + (hs.indexOf(i) >= 0 ? 'on' : '') + '">' + i + '시</button>';
   h += '</div><p>' + (hs.length ? '지금 고른 시간: 매일 ' + hs.map(function (x) { return x + '시'; }).join(' · ') : '고른 시간이 없어 알림이 가지 않습니다.') + '</p>';
-  h += '<div class="row"><button class="btn main" data-s="save">저장</button><button class="btn" data-s="test">시험 알림 보내기</button><button class="btn push" data-s="close">닫기</button></div>';
-  h += '<div class="msg">' + esc(msg || '') + '</div>';
+  h += '<div class="row"><button class="btn main" data-s="save"' + (ro ? ' disabled' : '') + '>저장</button><button class="btn" data-s="test">시험 알림 보내기</button><button class="btn push" data-s="close">닫기</button></div>';
+  h += '<div class="msg">' + esc(ro ? '저장 중…' : msg || '') + '</div>';
   h += '<p style="margin-top:14px">휴대폰 ntfy 앱에서 아래 주제를 구독하면 알림을 받습니다.</p><div class="topic">' + esc(NTFY) + '</div>';
   h += '<p style="margin-top:14px">이 기기에서는 요청마다 상태 바꾸기·지우기 단추가 보입니다.</p><div class="row"><button class="btn" data-s="off">이 기기에서 관리 단추 숨기기</button></div>';
   $sheet.innerHTML = h + '</div>';
@@ -666,9 +673,10 @@ $sheet.addEventListener('click', function (e) {
     var val = S.sheetHours.join(','), note = S.sheetNote.trim().slice(0, 1000), ut = S.sheetUntil.trim() ? untilFromDate(S.sheetUntil) : 0;
     if (S.sheetUntil.trim() && !ut) { drawSheet('수정 기간 날짜를 숫자 8자리로 써 주세요(예: 20261220)'); return; }
     var scr = screenList(S.sheetScreens).join(',');
+    S.sheetBusy = true; drawSheet();
     (DEMO ? Promise.resolve((demo.settings.hours = val, S.note = note, S.until = ut, S.screens = scr, render())) : Promise.all([fb.setHours(val), fb.setNote(note), fb.setUntil(ut), fb.setScreens(scr)]))
-      .then(function () { S.hours = val; S.sheetNote = note; S.until = ut; S.screens = scr; S.sheetScreens = scr; render(); drawSheet('저장했습니다'); })
-      .catch(function (err) { drawSheet('저장하지 못했어요: ' + err.message); });
+      .then(function () { S.sheetBusy = false; S.hours = val; S.sheetNote = note; S.until = ut; S.screens = scr; S.sheetScreens = scr; render(); drawSheet('저장했습니다'); })
+      .catch(function (err) { S.sheetBusy = false; drawSheet('저장하지 못했어요: ' + err.message); });
   } else if (s === 'test') {
     if (DEMO || !NTFY) { drawSheet('시험 화면에서는 보내지 않습니다'); return; }
     fetch('https://ntfy.sh/' + NTFY, { method: 'POST', body: TITLE + ': 시험 알림입니다', headers: { Tags: 'bell', Click: location.href.split('?')[0] } })

@@ -82,8 +82,12 @@
   .qedit label:first-child { margin-top: 0; }
   .qedit input { width: 100%; font: inherit; font-size: 16px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
   .qedit textarea { min-height: 70px; }
+  /* 저장하는 동안 잠긴 글 칸(2026-12-23 저자). 테두리 굵기와 여백은 그대로라서 잠기고 풀릴 때 아무것도 밀리지 않는다 */
+  textarea[readonly], input[readonly] { background: var(--tint); color: var(--sub); }
+  textarea[readonly]:focus, input[readonly]:focus { outline: 1px solid var(--sub); }
   .card.qnew { border-style: dashed; }
   .sheet-in textarea { min-height: 120px; }
+  .sheet-in .msg { min-height: 42px; }   /* '저장 중…'이나 시험 알림 결과(두 줄까지)가 떠도 아래 글이 밀리지 않게 */
   /* 설정(제목 10번) */
   .sheet { position: fixed; inset: 0; z-index: 25; background: rgba(11, 18, 32, .5); display: none; align-items: flex-start; justify-content: center; overflow: auto; }
   .sheet.on { display: flex; }
@@ -336,7 +340,7 @@ async function prep(file) {
 }
 async function addFiles(qid, list) {
   list = Array.prototype.slice.call(list || []);
-  if (!list.length || !S.open[qid]) return;
+  if (!list.length || !S.open[qid] || S.busy[qid] === true) return;   // 저장하는 동안 붙여 넣은 파일은 저장되지 않으니 받지 않는다
   var cur = S.dfiles[qid] || (S.dfiles[qid] = []);
   if (cur.length + list.length > MAX_FILES) { S.err[qid] = '첨부는 답 하나에 ' + MAX_FILES + '개까지입니다'; render(); return; }
   delete S.err[qid]; S.busy[qid] = 'prep'; render();
@@ -489,6 +493,7 @@ function drawAround(h) {
     while (b.nextSibling) a.parentNode.append(b.nextSibling);
     if (a !== box) a.className = b.className;
   }
+  box.readOnly = twin.readOnly;   // 저장하는 동안 잠그고, 저장하지 못하면 푼다
   var see = window.visualViewport || { offsetTop: 0, height: window.innerHeight };   // 휴대폰 자판을 뺀, 지금 눈에 보이는 곳
   if (was >= see.offsetTop + see.height) return true;   // 글 칸이 화면 아래로 벗어나 있으면 지금 보는 것이 움직이지 않게 그대로 둔다
   var by = box.getBoundingClientRect().top - was, w = had ? null : warn();
@@ -543,10 +548,10 @@ function render() {
   window.scrollTo(0, y);
   if (elId) {
     var el = document.getElementById(elId);
-    if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+    if (el && !el.readOnly) { el.focus({ preventScroll: true }); try { el.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
   } else if (actId) {
     var t = $app.querySelector('textarea[data-id="' + actId + '"]');
-    if (t) { t.focus({ preventScroll: true }); try { t.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+    if (t && !t.readOnly) { t.focus({ preventScroll: true }); try { t.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
   }
 }
 
@@ -588,15 +593,15 @@ function card(q) {
     h += '</div>';
   } else {
     if (other) h += '<div class="warn">' + esc(shown(ed.name)) + '님도 지금 이 질문에 답을 쓰고 계십니다. 답이 겹치지 않게 서로 말씀을 맞춰 주시면 감사하겠습니다.</div>';
-    var c = S.conflict[q.id];
+    var c = S.conflict[q.id], bz = S.busy[q.id];
     if (c) {
       h += '<div class="warn">방금 ' + (c.by ? '<b>' + esc(c.by) + '</b>님이 ' : '<b>다른 분</b>이 ') + (c.answer || c.files ? '먼저 답을 저장했습니다.' : '답을 지웠습니다.') + (c.answer ? '<div class="ans">' + esc(c.answer) + '</div>' : ' ') + '어떻게 하시겠습니까?</div>';
-      h += '<div class="row"><button class="btn main" data-act="append" data-id="' + q.id + '">그 답 밑에 내 답 덧붙이기</button>';
-      h += '<button class="btn red" data-act="force" data-id="' + q.id + '">내 답으로 덮어쓰기</button>';
+      h += '<div class="row"><button class="btn main" data-act="append" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>그 답 밑에 내 답 덧붙이기</button>';
+      h += '<button class="btn red" data-act="force" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>내 답으로 덮어쓰기</button>';
       h += '<button class="btn" data-act="close" data-id="' + q.id + '">내 답 버리기</button></div>';
     }
-    var bz = S.busy[q.id];
-    h += '<textarea data-id="' + q.id + '" placeholder="' + (pk ? '보기에 없는 것이나 덧붙일 말을 적어 주시면 됩니다' : '여기에 답을 편하게 적어 주시면 됩니다') + '">' + esc(S.drafts[q.id] || '') + '</textarea>';
+    // 저장을 누른 뒤에 이어 쓴 글은 저장되지 않고 칸이 닫힐 때 사라져서, 저장하는 동안 글 칸을 잠근다(2026-12-23 저자 '저장하는 동안 칸 잠그는 걸로 고고'). 사진을 준비하는 동안은 계속 쓸 수 있다
+    h += '<textarea data-id="' + q.id + '"' + (bz === true ? ' readonly' : '') + ' placeholder="' + (pk ? '보기에 없는 것이나 덧붙일 말을 적어 주시면 됩니다' : '여기에 답을 편하게 적어 주시면 됩니다') + '">' + esc(S.drafts[q.id] || '') + '</textarea>';
     h += attHtml(S.dfiles[q.id] || [], q.id, !bz);
     if (!c) {
       h += '<div class="row"><button class="btn main save" data-act="save" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>' + (bz === true ? '저장 중…' : '저장') + '</button>';
@@ -627,14 +632,14 @@ function exportCsv() {
 var taps = 0, lastTap = 0;
 function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
 function qform(key) {
-  var e = S.qe[key], isNew = key === '__new', er = S.qerr[key];
-  var h = '<div class="qedit"><label for="qe-c-' + key + '">분류</label><input id="qe-c-' + key + '" data-qe="' + key + '" data-k="cat" list="cats" maxlength="60" value="' + esc(e.cat) + '" placeholder="예: 가. 꼭 먼저">';
-  h += '<label for="qe-q-' + key + '">질문</label><textarea id="qe-q-' + key + '" data-qe="' + key + '" data-k="q" maxlength="1000">' + esc(e.q) + '</textarea>';
-  h += '<label for="qe-n-' + key + '">설명 줄 (한 줄에 하나, 없어도 됨)</label><textarea id="qe-n-' + key + '" data-qe="' + key + '" data-k="notes" maxlength="2000" placeholder="예: 여쭙는 까닭: …">' + esc(e.notes) + '</textarea>';
-  h += '<label for="qe-o-' + key + '">보기 (한 줄에 하나. 비워 두면 글로 답하는 질문)</label><textarea id="qe-o-' + key + '" data-qe="' + key + '" data-k="opts" maxlength="2000" placeholder="예: 거의 휴대폰">' + esc(e.opts) + '</textarea>';
-  h += '<label class="chk"><input type="checkbox" data-qe="' + key + '" data-k="many"' + (e.many ? ' checked' : '') + '>여러 개 고를 수 있음</label>';
-  h += '<div class="row"><button class="btn main" data-act="qsave" data-id="' + key + '">' + (isNew ? '질문 더하기' : '질문 저장') + '</button><button class="btn" data-act="qcancel" data-id="' + key + '">취소</button>';
-  if (!isNew) h += '<button class="btn red push" data-act="qdel" data-id="' + key + '">질문 지우기</button>';
+  var e = S.qe[key], isNew = key === '__new', er = S.qerr[key], ro = e.busy ? ' readonly' : '', off = e.busy ? ' disabled' : '';   // 저장하는 동안 잠근다
+  var h = '<div class="qedit"><label for="qe-c-' + key + '">분류</label><input id="qe-c-' + key + '" data-qe="' + key + '" data-k="cat"' + ro + ' list="cats" maxlength="60" value="' + esc(e.cat) + '" placeholder="예: 가. 꼭 먼저">';
+  h += '<label for="qe-q-' + key + '">질문</label><textarea id="qe-q-' + key + '" data-qe="' + key + '" data-k="q"' + ro + ' maxlength="1000">' + esc(e.q) + '</textarea>';
+  h += '<label for="qe-n-' + key + '">설명 줄 (한 줄에 하나, 없어도 됨)</label><textarea id="qe-n-' + key + '" data-qe="' + key + '" data-k="notes"' + ro + ' maxlength="2000" placeholder="예: 여쭙는 까닭: …">' + esc(e.notes) + '</textarea>';
+  h += '<label for="qe-o-' + key + '">보기 (한 줄에 하나. 비워 두면 글로 답하는 질문)</label><textarea id="qe-o-' + key + '" data-qe="' + key + '" data-k="opts"' + ro + ' maxlength="2000" placeholder="예: 거의 휴대폰">' + esc(e.opts) + '</textarea>';
+  h += '<label class="chk"><input type="checkbox" data-qe="' + key + '" data-k="many"' + (e.many ? ' checked' : '') + off + '>여러 개 고를 수 있음</label>';
+  h += '<div class="row"><button class="btn main" data-act="qsave" data-id="' + key + '"' + off + '>' + (isNew ? '질문 더하기' : '질문 저장') + '</button><button class="btn" data-act="qcancel" data-id="' + key + '">취소</button>';
+  if (!isNew) h += '<button class="btn red push" data-act="qdel" data-id="' + key + '"' + off + '>질문 지우기</button>';
   h += '</div><div class="msg' + (er ? ' bad' : '') + '">' + esc(er || (S.fromFb ? '' : '처음 저장하면 질문 목록이 페이지 저장소로 옮겨지고, 그 뒤로는 여기서 고친 목록을 씁니다.')) + '</div></div>';
   return h;
 }
@@ -658,8 +663,9 @@ function qsave(key) {
     var at = -1; list.forEach(function (x, i) { if (x.cat === cat) at = i; });
     if (at < 0) list.push(item); else list.splice(at + 1, 0, item);
   }
-  saveQs(list, S.notice).then(function () { delete S.qe[key]; delete S.qerr[key]; toast(key === '__new' ? '질문을 더했습니다' : '질문을 저장했습니다'); render(); })
-    .catch(function (err) { S.qerr[key] = '저장하지 못했습니다: ' + err.message; render(); });
+  e.busy = true; render();
+  saveQs(list, S.notice).then(function () { if (S.qe[key] === e) delete S.qe[key]; delete S.qerr[key]; toast(key === '__new' ? '질문을 더했습니다' : '질문을 저장했습니다'); render(); })
+    .catch(function (err) { e.busy = false; S.qerr[key] = '저장하지 못했습니다: ' + err.message; render(); });
 }
 function hourList(s) { return String(s || '').split(',').filter(Boolean).map(Number).filter(function (h) { return h >= 0 && h < 24; }).sort(function (a, b) { return a - b; }); }
 function openSheet() {
@@ -669,9 +675,9 @@ function drawSheet(msg) {
   var h = '<div class="sheet-in"><button class="sheet-x" data-s="close" aria-label="닫기">✕</button><h3>운영진 모드</h3>';
   h += '<p>이 기기에서 질문마다 \'질문 고치기\' 단추와 맨 아래 \'질문 더하기\' 단추가 보입니다.</p>';
   h += '<h3 style="margin-top:16px">\'먼저 알아 두실 것\' 글</h3><p>맨 위 상자에 보이는 글입니다. 빈 줄로 문단을 나눕니다. 모두 지우고 저장하면 상자가 사라집니다.</p>';
-  h += '<textarea id="sheet-notice" maxlength="5000">' + esc(S.sheetNotice) + '</textarea>';
-  h += '<div class="row"><button class="btn main" data-s="save">글 저장</button><button class="btn push" data-s="close">닫기</button></div>';
-  h += '<div class="msg">' + esc(msg || '') + '</div>';
+  h += '<textarea id="sheet-notice"' + (S.sheetBusy ? ' readonly' : '') + ' maxlength="5000">' + esc(S.sheetNotice) + '</textarea>';
+  h += '<div class="row"><button class="btn main" data-s="save"' + (S.sheetBusy ? ' disabled' : '') + '>글 저장</button><button class="btn push" data-s="close">닫기</button></div>';
+  h += '<div class="msg">' + esc(S.sheetBusy ? '저장 중…' : msg || '') + '</div>';
   var hs = S.sheetHours;
   h += '<h3 style="margin-top:18px">알림 시간</h3>';
   h += '<p>고른 시간(한국 시간, 정시)마다 그사이 새로 달리거나 고쳐진 답 수를 휴대폰으로 한 번에 보냅니다. 그사이 답이 없으면 보내지 않습니다. 맥이 1분마다 확인해 정한 시간에 맞춰 보내고, 맥이 모두 꺼져 있으면 GitHub이 대신 보내 늦을 수 있습니다.</p>';
@@ -705,7 +711,8 @@ $sheet.addEventListener('click', function (e) {
       .catch(function () { hdone('인터넷 연결이 잠시 끊겨 보내지 못했습니다. 연결된 뒤 다시 눌러 주시면 감사하겠습니다'); });
   } else if (s === 'save') {
     var notice = S.sheetNotice.split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean);
-    saveQs(S.qs, notice).then(function () { S.notice = notice; render(); drawSheet('저장했습니다'); }).catch(function (err) { drawSheet('저장하지 못했습니다: ' + err.message); });
+    S.sheetBusy = true; drawSheet();
+    saveQs(S.qs, notice).then(function () { S.sheetBusy = false; S.notice = notice; render(); drawSheet('저장했습니다'); }).catch(function (err) { S.sheetBusy = false; drawSheet('저장하지 못했습니다: ' + err.message); });
   } else if (s === 'off') {
     S.admin = false; S.qe = {}; store('qp_admin', null); $sheet.classList.remove('on'); render();
   } else if (s === 'close') { $sheet.classList.remove('on'); }
