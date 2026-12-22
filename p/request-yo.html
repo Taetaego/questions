@@ -499,7 +499,7 @@ async function esave(id) {
     var v = { text: text || null, files: map };
     if (DEMO) demo.edit(id, v); else await fb.editReq(id, v);
     gone.forEach(function (k) { if (DEMO) delete demo.blobs[k]; else fb.delBlob(k); });
-    if (S.ed[id] === e) delete S.ed[id];   // 저장하는 동안 취소하고 다시 연 칸은 닫지 않는다
+    if (S.ed[id] === e) { delete S.ed[id]; dropText('ed-' + id); }   // 저장하는 동안 취소하고 다시 연 칸은 닫지 않는다
     toast('고친 내용을 저장했어요'); render();
   } catch (err) { console.error(err); e.busy = ''; e.err = SAY.save; render(); }
 }
@@ -530,6 +530,7 @@ function drawAround(h) {
 
 function render() {
   if (!ready()) { $app.innerHTML = S.dead ? DEAD : LOADING; return; }
+  if (S.live && !S.again) { S.again = true; Object.keys(S.reqs).forEach(function (id) { if (mayEdit(id)) edOpen(id, true); if (S.admin) rpOpen(id, true); }); }   // 페이지를 다시 열었으면 쓰던 칸을 열어 둔다
   var act = document.activeElement, focusId = act && act.tagName === 'TEXTAREA' ? act.id : '', sel = focusId ? [act.selectionStart, act.selectionEnd] : null;
   var y = window.scrollY;
   var all = Object.keys(S.reqs).map(function (k) { return Object.assign({ id: k }, S.reqs[k]); }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
@@ -594,14 +595,37 @@ function endCard(left, n) {
 
 function screenList(s) { return String(s == null ? S.screens : s).split(',').map(function (x) { return x.trim().slice(0, 30); }).filter(Boolean).slice(0, 12); }
 
+// 쓰다가 페이지를 닫아도 글이 남게 이 기기에 보관했다가, 다시 열면 쓰던 칸을 열어 이어 쓰게 한다(2026-12-23 저자 '어 셋 다 보관했다가 이어 쓰게 하는 걸로 고고'). 보관하는 자리는 이 주소의 모든 페이지가 함께 써서, 페이지와 칸마다 따로 둔다
+// box: 글 칸의 id(고치기 ed-…, 답글 rp-…). was: 쓰기 시작할 때 저장되어 있던 글. 닫아 둔 사이에 바뀌었으면 바뀐 글도 글 칸 위에 보인다(old). 사진과 파일은 보관하지 않는다
+function keepAt(box) { return 'rq_keep/' + PAGE + '/' + box; }
+function dropText(box) { store(keepAt(box), null); }
+function keepText(box, text, was) { store(keepAt(box), text.trim() && text !== was ? JSON.stringify({ text: text, was: was }) : null); }
+function keptText(box, now) {
+  var k = null; try { k = JSON.parse(load(keepAt(box))); } catch (e) {}
+  if (!k || typeof k.text !== 'string') return null;
+  if (k.text.trim() === now.trim()) { dropText(box); return null; }   // 저장이 끝난 줄 모르고 닫은 글
+  return k;
+}
+// again: 페이지를 다시 연 때. 쓰던 글이 있는 칸만 연다
+function edOpen(id, again) {
+  var r = S.reqs[id] || {}, now = r.text || '', k = keptText('ed-' + id, now); if (again && !k) return;
+  S.ed[id] = { text: k ? k.text : now, was: k ? k.was : now, old: k && k.was !== now ? now : '', files: Object.keys(r.files || {}).map(function (f) { return { id: f, meta: r.files[f] }; }), err: '', busy: '' };
+}
+function rpOpen(id, again) {
+  var r = S.reqs[id] || {}, now = (r.reply || {}).text || '', k = keptText('rp-' + id, now); if (again && !k) return;
+  S.rOpen[id] = { was: k ? k.was : now, old: k && k.was !== now && now ? r.reply : null }; S.rDraft[id] = k ? k.text : now;
+}
+function mayEdit(id) { return S.admin || (S.mine.indexOf(id) >= 0 && !closed()); }
+
 function card(r) {
   var st = r.status in STATUS ? r.status : 'new';
   var h = '<div class="card c-' + st + '" id="r-' + r.id + '">';
-  var canEdit = S.admin || (S.mine.indexOf(r.id) >= 0 && !closed()), ed = canEdit && S.ed[r.id];
+  var canEdit = mayEdit(r.id), ed = canEdit && S.ed[r.id], ro = S.admin && S.rOpen[r.id];
   h += '<div class="head"><span class="st s-' + st + '">' + STATUS[st] + '</span>' + (r.screen ? '<span class="scr">' + esc(r.screen) + '</span>' : '') + '<span>' + esc(r.by || '익명') + ' · ' + ago(r.at) + '</span>';
   if (canEdit) h += '<button class="ebtn" data-act="eopen" data-id="' + r.id + '"' + (ed ? ' disabled' : '') + '>고치기</button>';
   h += '</div>';
   if (ed) {
+    if (ed.old) h += md(ed.old);
     h += '<div class="reply-edit"><textarea id="ed-' + r.id + '" data-eid="' + r.id + '" maxlength="5000"' + (ed.busy === 'save' ? ' readonly' : '') + '>' + esc(ed.text) + '</textarea>';
     h += attHtml(ed.files, 'ed:' + r.id, !ed.busy);
     h += '<div class="row"><button class="btn main" data-act="esave" data-id="' + r.id + '"' + (ed.busy ? ' disabled' : '') + '>고친 내용 저장</button>';
@@ -611,9 +635,9 @@ function card(r) {
   } else if (r.text) h += md(r.text);
   var files = Object.keys(r.files || {}).map(function (k) { return { id: k, meta: r.files[k] }; });
   if (files.length && !ed) h += attHtml(files, r.id, false);
-  var rp = r.reply && r.reply.text ? r.reply : null;
-  if (rp && !S.rOpen[r.id]) h += '<div class="reply"><div class="rh"><b>답글</b> · ' + ago(rp.at) + '</div>' + md(rp.text) + '</div>';
-  if (S.admin && S.rOpen[r.id]) {
+  var rp = ro ? ro.old : r.reply && r.reply.text ? r.reply : null;
+  if (rp) h += '<div class="reply"><div class="rh"><b>답글</b> · ' + ago(rp.at) + '</div>' + md(rp.text) + '</div>';
+  if (ro) {
     var bz = S.rBusy[r.id];
     h += '<div class="reply-edit"><textarea id="rp-' + r.id + '" data-rid="' + r.id + '"' + (bz ? ' readonly' : '') + ' placeholder="무엇을 어떻게 고쳤는지 적어 주세요. 비우고 저장하면 답글이 지워집니다.">' + esc(S.rDraft[r.id] || '') + '</textarea>';
     h += '<div class="row"><button class="btn main" data-act="rsave" data-id="' + r.id + '"' + (bz ? ' disabled' : '') + '>답글 저장</button>';
@@ -630,7 +654,7 @@ function card(r) {
     h += '<div class="row adm"><span class="seg">';
     ['new', 'doing', 'done'].forEach(function (k) { h += '<button data-act="status" data-id="' + r.id + '" data-v="' + k + '" class="' + (st === k ? 'on' : '') + '">' + STATUS[k] + '</button>'; });
     h += '</span>';
-    h += '<button class="btn rbtn" data-act="ropen" data-id="' + r.id + '"' + (S.rOpen[r.id] ? ' disabled' : '') + '>답글</button>';
+    h += '<button class="btn rbtn" data-act="ropen" data-id="' + r.id + '"' + (ro ? ' disabled' : '') + '>답글</button>';
     h += '<button class="btn red push" data-act="del" data-id="' + r.id + '">지우기</button></div>';
   }
   return h + '</div>';
@@ -715,9 +739,10 @@ $sheet.addEventListener('click', function (e) {
 
 // ---------- 누르기 ----------
 $app.addEventListener('input', function (e) {
-  if (e.target.id === 'rq-text') { S.text = e.target.value; store('rq_draft', S.text || null); }
-  else if (e.target.dataset.rid) S.rDraft[e.target.dataset.rid] = e.target.value;
-  else if (e.target.dataset.eid && S.ed[e.target.dataset.eid]) S.ed[e.target.dataset.eid].text = e.target.value;
+  var box = e.target, v = box.value, rid = box.dataset.rid, eid = box.dataset.eid;
+  if (box.id === 'rq-text') { S.text = v; store('rq_draft', v || null); }
+  else if (rid) { S.rDraft[rid] = v; keepText(box.id, v, S.rOpen[rid].was); }
+  else if (eid && S.ed[eid]) { S.ed[eid].text = v; keepText(box.id, v, S.ed[eid].was); }
 });
 $app.addEventListener('paste', function (e) {
   var fs = e.clipboardData && e.clipboardData.files;
@@ -751,11 +776,9 @@ $app.addEventListener('click', function (e) {
     else { S.files = S.files.filter(keep); S.err = ''; }
     render();
   } else if (act === 'eopen') {
-    var r0 = S.reqs[id] || {};
-    S.ed[id] = { text: r0.text || '', files: Object.keys(r0.files || {}).map(function (k) { return { id: k, meta: r0.files[k] }; }), err: '', busy: '' };
-    render(); var et = document.getElementById('ed-' + id); if (et) et.focus();
+    edOpen(id); render(); var et = document.getElementById('ed-' + id); if (et) et.focus();
   } else if (act === 'eclose') {
-    delete S.ed[id]; render();
+    delete S.ed[id]; dropText('ed-' + id); render();
   } else if (act === 'esave') {
     esave(id);
   } else if (act === 'send') {
@@ -771,16 +794,16 @@ $app.addEventListener('click', function (e) {
     var v = b.dataset.v;
     if (DEMO) demo.status(id, v); else fb.setStatus(id, v).catch(function (err) { toast('바꾸지 못했어요: ' + err.message); });
   } else if (act === 'ropen') {
-    S.rOpen[id] = true; S.rDraft[id] = ((S.reqs[id] || {}).reply || {}).text || ''; render();
+    rpOpen(id); render();
     var ta = document.getElementById('rp-' + id); if (ta) ta.focus();
   } else if (act === 'rclose') {
-    delete S.rOpen[id]; delete S.rDraft[id]; render();
+    delete S.rOpen[id]; delete S.rDraft[id]; dropText('rp-' + id); render();
   } else if (act === 'rsave' || act === 'rdone') {
     var txt = (S.rDraft[id] || '').trim().slice(0, 2000), v = txt ? { text: txt, at: Date.now() } : null;
     S.rBusy[id] = true; render();
     var p = DEMO ? Promise.resolve(demo.reply(id, v, act === 'rdone')) :
       fb.setReply(id, v).then(function () { if (act === 'rdone') return fb.setStatus(id, 'done'); });
-    p.then(function () { S.rBusy[id] = false; delete S.rOpen[id]; delete S.rDraft[id]; toast(v ? '답글을 저장했습니다' : '답글을 지웠습니다'); render(); })
+    p.then(function () { S.rBusy[id] = false; delete S.rOpen[id]; delete S.rDraft[id]; dropText('rp-' + id); toast(v ? '답글을 저장했습니다' : '답글을 지웠습니다'); render(); })
      .catch(function (err) { S.rBusy[id] = false; toast('저장하지 못했어요: ' + err.message); render(); });
   } else if (act === 'del') {
     if (!window.confirm('이 요청을 지울까요? 넣은 사진·파일도 함께 지워지고 되돌릴 수 없습니다.')) return;

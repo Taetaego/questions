@@ -235,7 +235,7 @@ var SAY = {
   late: '저장이 오래 걸리고 있습니다. 인터넷 연결을 확인해 주시면 감사하겠습니다',
   kept: '. 쓰신 글은 그대로 있습니다'
 };
-var S = { hours: '', sheetHours: [], admin: false, qe: {}, qerr: {}, fromFb: false, sheetNotice: '', name: '', qs: null, notice: [], answers: {}, filter: 'all', open: {}, drafts: {}, dfiles: {}, bfiles: {}, bwas: {}, bases: {}, conflict: {}, busy: {}, err: {}, live: false };
+var S = { hours: '', sheetHours: [], admin: false, qe: {}, qerr: {}, fromFb: false, sheetNotice: '', name: '', qs: null, notice: [], answers: {}, filter: 'all', open: {}, drafts: {}, dfiles: {}, bfiles: {}, bwas: {}, bases: {}, quiet: {}, conflict: {}, busy: {}, err: {}, live: false };
 var $app = document.getElementById('app'), $pick = document.getElementById('pick'), $viewer = document.getElementById('viewer'), $sheet = document.getElementById('sheet');
 var fb = null; // { db, ref, set, remove, onValue, runTransaction, onDisconnect }
 
@@ -321,6 +321,30 @@ function splitAns(q, text) {
   return ok ? { picks: parts, extra: t.slice(first.length).replace(/^\n+/, '') } : { picks: [], extra: t };
 }
 function joinAns(picks, extra) { return [picks.join(PSEP), String(extra || '').trim()].filter(Boolean).join('\n'); }
+// 쓰다가 페이지를 닫아도 글이 남게 이 기기에 보관했다가, 다시 열면 쓰던 칸을 열어 이어 쓰게 한다(2026-12-23 저자 '어 셋 다 보관했다가 이어 쓰게 하는 걸로 고고'). 보관하는 자리는 이 주소의 모든 페이지가 함께 써서, 페이지와 질문마다 따로 둔다
+// was: 쓰기 시작할 때 저장되어 있던 답. 닫아 둔 사이에 다른 분이 바꿨는지 안다. 사진과 파일은 보관하지 않는다
+function keepAt(id) { return 'qp_keep/' + PAGE + '/' + id; }
+function dropText(id) { store(keepAt(id), null); }
+function words(id, full) { var q = qOf(id); return isPick(q) ? splitAns(q, full).extra : full; }   // 저장된 답에서 글 칸에 쓰는 부분
+function keepText(id) {
+  var text = S.drafts[id] || '', was = S.bases[id] || '';
+  store(keepAt(id), text.trim() && text !== words(id, was) ? JSON.stringify({ text: text, was: was }) : null);
+}
+function keptText(id, now) {
+  var k = null; try { k = JSON.parse(load(keepAt(id))); } catch (e) {}
+  if (!k || typeof k.text !== 'string') return null;
+  if (k.text.trim() === now.trim()) { dropText(id); return null; }   // 저장이 끝난 줄 모르고 닫은 글
+  return k;
+}
+// again: 페이지를 다시 연 때. 쓰던 글이 있는 칸만 열고, 이어 쓰기 시작할 때까지는 '쓰고 있다'고 적지 않는다(S.quiet)
+function openBox(id, again) {
+  var a = ans(id), cur = a.answer || '', now = words(id, cur), k = keptText(id, now), moved = k && words(id, k.was) !== now;
+  if (again && !k) return;
+  S.open[id] = true; S.drafts[id] = k ? k.text : now; S.bases[id] = moved ? k.was : cur; delete S.conflict[id];
+  if (moved && S.live) S.conflict[id] = { answer: cur, by: a.by, files: a.files, old: true };
+  S.dfiles[id] = fileList(a.files); S.bfiles[id] = Object.keys(a.files || {}); S.bwas[id] = hasAns(a); delete S.err[id];
+  if (again) S.quiet[id] = true; else { delete S.quiet[id]; claim(id); }
+}
 function editingOf(id) {
   var e = ans(id).editing;
   return e && e.name && Date.now() - (e.at || 0) < EDITING_MS ? e : null;
@@ -505,7 +529,8 @@ function drawAround(h) {
   next.innerHTML = h;
   var twin = next.querySelector(box.id ? '[id="' + box.id + '"]' : 'textarea[data-id="' + box.dataset.id + '"]'); if (!twin) return false;
   // 저장한 답이 다른 분의 답과 겹쳐 '어떻게 할까요?'가 새로 뜰 때는 붙잡지 않는다. 붙잡으면 골라야 할 그 상자가 맨 위 줄 뒤로 올라가서 저장이 안 된 줄 모른다
-  if (next.querySelectorAll('[data-act="force"]').length > $app.querySelectorAll('[data-act="force"]').length) return false;
+  var asks = '[data-act="force"]:not([data-old])';   // data-old: 닫아 둔 사이에 겹친 것. 방금 저장을 눌러 겹친 것이 아니라서 붙잡아도 된다
+  if (next.querySelectorAll(asks).length > $app.querySelectorAll(asks).length) return false;
   var warn = function () { var p = box.previousElementSibling; return p && p.className === 'warn' ? p : null; };
   var was = box.getBoundingClientRect().top, had = warn();
   for (var a = box, b = twin; a !== $app; a = a.parentNode, b = b.parentNode) {
@@ -529,6 +554,7 @@ function drawAround(h) {
 
 function render() {
   if (!ready()) { $app.innerHTML = S.dead ? DEAD : LOADING; return; }
+  if (S.live && !S.again) { S.again = true; S.qs.forEach(function (q) { if (!S.open[q.id]) openBox(q.id, true); }); }   // 페이지를 다시 열었으면 쓰던 칸을 열어 둔다
   var act = document.activeElement, actId = act && act.dataset ? act.dataset.id : null, elId = act && act.id && /^qe-/.test(act.id) ? act.id : '';
   var sel = actId || elId ? [act.selectionStart, act.selectionEnd] : null;
   var y = window.scrollY;
@@ -617,9 +643,9 @@ function card(q) {
     if (other) h += '<div class="warn">' + esc(shown(ed.name)) + '님도 지금 이 질문에 답을 쓰고 계십니다. 답이 겹치지 않게 서로 말씀을 맞춰 주시면 감사하겠습니다.</div>';
     var c = S.conflict[q.id], bz = S.busy[q.id];
     if (c) {
-      h += '<div class="warn">방금 ' + (c.by ? '<b>' + esc(c.by) + '</b>님이 ' : '<b>다른 분</b>이 ') + (c.answer || c.files ? '먼저 답을 저장했습니다.' : '답을 지웠습니다.') + (c.answer ? '<div class="ans">' + esc(c.answer) + '</div>' : ' ') + '어떻게 하시겠습니까?</div>';
+      h += '<div class="warn">' + (c.old ? '' : '방금 ') + (c.by ? '<b>' + esc(c.by) + '</b>님이 ' : '<b>다른 분</b>이 ') + (c.answer || c.files ? '먼저 답을 저장했습니다.' : '답을 지웠습니다.') + (c.answer ? '<div class="ans">' + esc(c.answer) + '</div>' : ' ') + '어떻게 하시겠습니까?</div>';
       h += '<div class="row"><button class="btn main" data-act="append" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>그 답 밑에 내 답 덧붙이기</button>';
-      h += '<button class="btn red" data-act="force" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>내 답으로 덮어쓰기</button>';
+      h += '<button class="btn red" data-act="force" data-id="' + q.id + '"' + (c.old ? ' data-old' : '') + (bz ? ' disabled' : '') + '>내 답으로 덮어쓰기</button>';
       h += '<button class="btn" data-act="close" data-id="' + q.id + '">내 답 버리기</button></div>';
     }
     // 저장을 누른 뒤에 이어 쓴 글은 저장되지 않고 칸이 닫힐 때 사라져서, 저장하는 동안 글 칸을 잠근다(2026-12-23 저자 '저장하는 동안 칸 잠그는 걸로 고고'). 사진을 준비하는 동안은 계속 쓸 수 있다
@@ -746,7 +772,9 @@ $sheet.addEventListener('click', function (e) {
 document.addEventListener('toggle', function (e) { if (e.target.className === 'notice') S.shut = !e.target.open; }, true);
 $app.addEventListener('input', function (e) {
   if (e.target.dataset.qe) { S.qe[e.target.dataset.qe][e.target.dataset.k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; return; }
-  if (e.target.tagName === 'TEXTAREA') S.drafts[e.target.dataset.id] = e.target.value;
+  if (e.target.tagName !== 'TEXTAREA') return;
+  var id = e.target.dataset.id; S.drafts[id] = e.target.value; keepText(id);
+  if (S.quiet[id]) { delete S.quiet[id]; claim(id); }
 });
 $app.addEventListener('paste', function (e) {
   var fs = e.clipboardData && e.clipboardData.files;
@@ -789,13 +817,10 @@ $app.addEventListener('click', function (e) {
   } else if (act === 'view') {
     view(id, b.dataset.f, b.dataset.d === '1');
   } else if (act === 'open') {
-    var cur = ans(id).answer || '', oq = qOf(id);
-    S.open[id] = true; S.drafts[id] = isPick(oq) ? splitAns(oq, cur).extra : cur; S.bases[id] = cur; delete S.conflict[id];
-    S.dfiles[id] = fileList(ans(id).files); S.bfiles[id] = Object.keys(ans(id).files || {}); S.bwas[id] = hasAns(ans(id)); delete S.err[id];
-    claim(id); render();
+    openBox(id); render();
     var t = $app.querySelector('textarea[data-id="' + id + '"]'); if (t) t.focus();
   } else if (act === 'close') {
-    delete S.open[id]; delete S.drafts[id]; delete S.conflict[id]; delete S.dfiles[id]; delete S.err[id];
+    delete S.open[id]; delete S.drafts[id]; delete S.quiet[id]; delete S.conflict[id]; delete S.dfiles[id]; delete S.err[id]; dropText(id);
     release(id); render();
   } else if (act === 'pick') {
     pick(id, +b.dataset.o);
@@ -839,7 +864,7 @@ function pick(id, i) {
     if (!v.answer && !(v.files && Object.keys(v.files).length)) { delete v.by; delete v.at; return v.editing ? { editing: v.editing } : null; }
     v.by = me(); v.at = Date.now(); return v;
   });
-  p.then(function () { done(); if (DEMO) demo.push(); }).catch(function (err) {
+  p.then(function () { done(); if (DEMO) demo.push(); else render(); }).catch(function (err) {
     console.error(err); S.busy[id] = false; if (prev) S.answers[id] = prev; else delete S.answers[id];
     toast('저장하지 못했습니다. 잠시 뒤 다시 눌러 주시면 감사하겠습니다'); render();
   });
@@ -847,13 +872,13 @@ function pick(id, i) {
 
 // 휴대폰 알림은 여기서 보내지 않는다. 고른 시간에만 저장소 .github/request_digest.py가 모아 보낸다(2026-11-25 저자 '내가 선택한 시간에만').
 function save(id, force) {
-  S.busy[id] = true; render();
+  keepText(id); S.busy[id] = true; render();
   var text = (S.drafts[id] || '').trim(), base = S.bases[id], sq = qOf(id);
   if (isPick(sq)) text = joinAns(splitAns(sq, ans(id).answer).picks, text);
   var after = !!(text || (S.dfiles[id] || []).length);
   saveAnswer(id, text, base, force).then(function (d) {
     S.busy[id] = false;
-    if (d.ok) { delete S.open[id]; delete S.drafts[id]; delete S.conflict[id]; delete S.dfiles[id]; toast('저장했습니다'); render(); return; }
+    if (d.ok) { dropText(id); delete S.open[id]; delete S.drafts[id]; delete S.conflict[id]; delete S.dfiles[id]; toast('저장했습니다'); render(); return; }
     S.conflict[id] = { answer: d.answer, by: d.by, files: d.files }; render();
   }).catch(function (err) { console.error(err); S.busy[id] = false; toast('저장하지 못했습니다. 잠시 뒤 다시 눌러 주시면 감사하겠습니다'); render(); });
 }
