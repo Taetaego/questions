@@ -513,7 +513,7 @@ function render() {
 // 기간이 끝나면 맨 위 한마디, 요청 안내, 새 요청 칸 대신 이것만 나온다. left: 아직 처리 안 된 요청 수, none: 받은 요청이 하나도 없음
 function endCard(left, none) {
   return '<div class="card end" id="rq-end"><h2>이용해 주셔서 감사합니다</h2><p>무료 수정 기간 30일이 다 되었습니다.</p>' +
-    '<p>새 요청은 더 받지 않습니다.' + (none ? '' : ' 남겨 주신 요청과 답글은 아래에서 계속 보실 수 있습니다.') + (left ? ' 기간 안에 남겨 주신 요청은 끝까지 처리하겠습니다.' : '') + '</p></div>';
+    '<p>새 요청은 여기까지 받겠습니다.' + (none ? '' : ' 남겨 주신 요청과 답글은 아래에서 계속 보실 수 있습니다.') + (left ? ' 기간 안에 남겨 주신 요청까지 꼭 처리하겠습니다.' : '') + '</p></div>';
 }
 
 function screenList(s) { return String(s == null ? S.screens : s).split(',').map(function (x) { return x.trim().slice(0, 30); }).filter(Boolean).slice(0, 12); }
