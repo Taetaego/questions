@@ -33,7 +33,8 @@ body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify
   var name = '';
   try { name = decodeURIComponent(location.search.slice(1).split('&')[0] || '').toLowerCase(); } catch (e) {}
   var $m = document.getElementById('m');
-  function fail(t) { document.title = '페이지를 열지 못했습니다'; $m.textContent = t; }
+  // 글만 갈아 끼우면 같은 자리의 글이 밀린 것이 되므로(레이아웃 시프트) 새 칸으로 바꿔 넣는다
+  function fail(t) { document.title = '페이지를 열지 못했습니다'; var p = document.createElement('p'); p.id = 'm'; p.setAttribute('role', 'alert'); p.textContent = t; $m.replaceWith(p); $m = p; }
   function swap(h, a, b, need) {   // 글자 그대로 바꾸기($ 같은 글자도 안전). need: 꼭 있어야 하는 자리
     var n = h.split(a).length - 1;
     if (need && n !== need) throw new Error('틀 모양이 다릅니다: ' + a.slice(0, 30));
@@ -70,7 +71,7 @@ body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify
       document.open(); document.write(h); document.close();
     });
   }).catch(function (e) {
-    fail('불러오지 못했습니다(' + (e && e.message) + '). 인터넷 연결을 확인하신 뒤 새로 고쳐 주시면 감사하겠습니다.');
+    console.error(e); fail('불러오지 못했습니다. 인터넷 연결을 확인하신 뒤 새로 고쳐 주시면 감사하겠습니다.');
   });
 })();
 </script>

@@ -109,6 +109,9 @@
   .warn .ans { background: #fff; color: var(--ink); }
   .msg { font-size: 13px; color: var(--sub); margin-top: 6px; min-height: 20px; }
   .msg.bad { color: var(--red); }
+  .swap { display: grid; }   /* 번갈아 나오는 글을 한 자리에 겹쳐 두고 하나만 보인다 */
+  .swap > span { grid-area: 1 / 1; }
+  .off { visibility: hidden; }
   /* 눌러서 고르는 질문(사전 질문지, 2026-12-09). 고르면 색만 바뀌고 굵기·크기는 그대로(레이아웃 시프트 막기) */
   .pickhint { font-size: 13px; color: var(--sub); margin: 0 0 6px; }
   .opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
@@ -123,7 +126,7 @@
   .qedit .chk input { width: 18px; height: 18px; margin: 0; }
   .empty-all { text-align: center; color: var(--sub); padding: 40px 0; }
 
-  .gate { max-width: 360px; margin: 18vh auto 0; padding: 0 16px; }
+  .gate { max-width: 360px; margin: 0 auto; padding: 18vh 16px 0; }   /* 위 여백을 margin으로 주면 body째 내려앉아 화면이 밀린다 */
   .gate h1 { font-size: 22px; margin-bottom: 4px; }
   .gate p { color: var(--sub); margin: 0 0 16px; font-size: 14px; }
   .gate label { display: block; font-size: 14px; margin: 12px 0 4px; }
@@ -212,6 +215,13 @@ var MAX_FILES = 10;               // 답 하나에 넣는 첨부 개수
 
 var DEMO = /[?&]demo\b/.test(location.search);
 var LOADING = '<div class="loading" role="status" aria-live="polite"><div class="ld-head"><svg class="spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" pathLength="100"/></svg>불러오는 중…</div><div class="sk h1"></div><div class="sk h2"></div><div class="sk h3"></div></div>';
+var DEAD = '<div class="gate"><p>불러오지 못했습니다. 잠시 뒤 다시 열어 주시면 감사하겠습니다</p></div>';
+// 답 쓰는 칸의 버튼 밑에 나오는 글(msgHtml이 이 글들의 자리를 비워 둔다)
+var SAY = {
+  help: '컴퓨터에서는 스크린샷을 답 칸에 붙여 넣으셔도(⌘V) 됩니다.',
+  again: '글과 첨부를 모두 지우고 저장하면 답이 비워집니다.',
+  file: '파일을 넣지 못했습니다. 다시 넣어 주시면 감사하겠습니다'
+};
 var S = { hours: '', sheetHours: [], admin: false, qe: {}, qerr: {}, fromFb: false, sheetNotice: '', name: '', qs: null, notice: [], answers: {}, filter: 'all', open: {}, drafts: {}, dfiles: {}, bfiles: {}, bwas: {}, bases: {}, conflict: {}, busy: {}, err: {}, live: false };
 var $app = document.getElementById('app'), $pick = document.getElementById('pick'), $viewer = document.getElementById('viewer'), $sheet = document.getElementById('sheet');
 var fb = null; // { db, ref, set, remove, onValue, runTransaction, onDisconnect }
@@ -219,6 +229,12 @@ var fb = null; // { db, ref, set, remove, onValue, runTransaction, onDisconnect 
 function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
 function load(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+// 손님에게 보일 까닭: 우리가 쓴 한국어 글이면 그대로, 브라우저나 저장소의 영어 오류면 say. 영어 원문은 콘솔에 남긴다
+function why(e, say) { console.error(e); return e && /[가-힣]/.test(e.message) ? e.message : say; }
+// 버튼 밑의 글 칸. 안내, 하는 중, 오류가 번갈아 나온다. 거기 나올 수 있는 글(room)을 안 보이게 겹쳐 두어, 줄 수가 달라도 그 아래가 밀리지 않는다
+function msgHtml(now, bad, room) {
+  return '<div class="msg swap' + (bad ? ' bad' : '') + '">' + room.map(function (x) { return '<span class="off" aria-hidden="true">' + esc(x) + '</span>'; }).join('') + '<span>' + esc(now) + '</span></div>';
+}
 function linkify(s) { return esc(s).replace(/https?:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'; }); }
 // 간단한 마크다운(2026-11-20 저자 '모든 페이지 다 마크다운 적용'). 먼저 글자를 안전하게 바꾼 뒤 모양만 입힌다(손님이 쓴 HTML은 그대로 글자로 보임)
 // 되는 것: **굵게** *기울임* ~~취소선~~ `코드` · 1. 번호 목록 · - 점 목록 · # 제목 · > 인용 · --- 줄 · 주소는 링크 · 빈 줄은 문단
@@ -324,7 +340,7 @@ async function addFiles(qid, list) {
   if (cur.length + list.length > MAX_FILES) { S.err[qid] = '첨부는 답 하나에 ' + MAX_FILES + '개까지입니다'; render(); return; }
   delete S.err[qid]; S.busy[qid] = 'prep'; render();
   for (var i = 0; i < list.length; i++) {
-    try { cur.push(await prep(list[i])); } catch (e) { S.err[qid] = e.message; }
+    try { cur.push(await prep(list[i])); } catch (e) { S.err[qid] = why(e, SAY.file); }
   }
   S.busy[qid] = false; render();
 }
@@ -362,7 +378,7 @@ async function view(qid, fid, draft) {
     try {
       var u = f.d ? URL.createObjectURL(await (await fetch(f.d)).blob()) : await blobUrl(fid);
       if (w) w.location.href = u; else location.href = u;
-    } catch (e) { if (w) w.close(); toast(e.message); }
+    } catch (e) { if (w) w.close(); toast(why(e, '파일을 열지 못했습니다. 잠시 뒤 다시 눌러 주시면 감사하겠습니다')); }
     return;
   }
   $viewer.innerHTML = '<div class="vbar"><button class="btn" data-v="close">닫기</button><span class="nm">' + esc(m.name) + (m.w ? ' · ' + m.w + '×' + m.h : '') +
@@ -375,7 +391,7 @@ async function view(qid, fid, draft) {
     if (!$viewer.classList.contains('on')) return;
     $viewer.querySelector('.vbody').innerHTML = '<img src="' + src + '" alt="">';
     $viewer.querySelector('[data-v="save"]').href = src;
-  } catch (e) { $viewer.querySelector('.vbody').innerHTML = '<p>' + esc(e.message) + '</p>'; }
+  } catch (e) { $viewer.querySelector('.vbody').innerHTML = '<p>' + esc(why(e, '파일을 열지 못했습니다. 잠시 뒤 다시 눌러 주시면 감사하겠습니다')) + '</p>'; }
 }
 $viewer.addEventListener('click', function (e) {
   var b = e.target.closest('[data-v]'); if (!b) return;
@@ -408,7 +424,7 @@ async function connect() {
     render();
   });
   d.onValue(fb.ref(), function (snap) { S.answers = snap.val() || {}; S.live = true; render(); },
-    function (err) { toast('답을 불러오지 못했습니다: ' + err.message); });
+    function (err) { console.error(err); S.fail = true; render(); });
 }
 
 function claim(id) {
@@ -453,9 +469,9 @@ async function saveAnswer(id, text, base, force) {
 
 // ---------- 화면 ----------
 // 질문·답·질문 고친 판(qset)이 다 올 때까지 카드를 그리지 않는다: 카드가 먼저 뜨고 답이 하나씩 채워지는 단계 로딩을 없앰(2026-11-21). 4초 넘게 안 오면 있는 것부터 그린다
-function ready() { return S.qs && ((S.live && (S.gotQset || DEMO)) || S.slow); }
+function ready() { return S.qs && (((S.live || S.fail) && (S.gotQset || DEMO)) || S.slow); }
 function render() {
-  if (!ready()) { $app.innerHTML = LOADING; return; }
+  if (!ready()) { $app.innerHTML = S.dead ? DEAD : LOADING; return; }
   var act = document.activeElement, actId = act && act.dataset ? act.dataset.id : null, elId = act && act.id && /^qe-/.test(act.id) ? act.id : '';
   var sel = actId || elId ? [act.selectionStart, act.selectionEnd] : null;
   var y = window.scrollY;
@@ -470,7 +486,8 @@ function render() {
   h += '<span class="seg"><button data-act="filter" data-v="all" class="' + (S.filter === 'all' ? 'on' : '') + '">전체</button>';
   h += '<button data-act="filter" data-v="left" class="' + (S.filter === 'left' ? 'on' : '') + '">남은 것</button></span></div>';
   h += '</div></header><div class="wrap">';
-  if (!S.live) h += '<div class="warn wait">답을 불러오는 중입니다…</div>';
+  if (S.fail) h += '<div class="warn">답을 불러오지 못했습니다. 잠시 뒤 다시 열어 주시면 감사하겠습니다</div>';
+  else if (!S.live) h += '<div class="warn wait">답을 불러오는 중입니다…</div>';
 
   if (S.notice.length) {
     h += '<details class="notice" open><summary>먼저 알아 두실 것</summary><div class="body">' + md(S.notice.join('\n\n')) + '</div></details>';
@@ -542,7 +559,7 @@ function card(q) {
     if (other) h += '<div class="warn">' + esc(shown(ed.name)) + '님도 지금 이 질문에 답을 쓰고 계십니다. 답이 겹치지 않게 서로 말씀을 맞춰 주시면 감사하겠습니다.</div>';
     var c = S.conflict[q.id];
     if (c) {
-      h += '<div class="warn">방금 <b>' + esc(c.by || '다른 분') + '</b>님이 먼저 답을 저장했습니다.' + (c.answer ? '<div class="ans">' + esc(c.answer) + '</div>' : ' (답을 지웠습니다)') + '어떻게 하시겠습니까?</div>';
+      h += '<div class="warn">방금 ' + (c.by ? '<b>' + esc(c.by) + '</b>님이 ' : '<b>다른 분</b>이 ') + (c.answer || c.files ? '먼저 답을 저장했습니다.' : '답을 지웠습니다.') + (c.answer ? '<div class="ans">' + esc(c.answer) + '</div>' : ' ') + '어떻게 하시겠습니까?</div>';
       h += '<div class="row"><button class="btn main" data-act="append" data-id="' + q.id + '">그 답 밑에 내 답 덧붙이기</button>';
       h += '<button class="btn red" data-act="force" data-id="' + q.id + '">내 답으로 덮어쓰기</button>';
       h += '<button class="btn" data-act="close" data-id="' + q.id + '">내 답 버리기</button></div>';
@@ -554,8 +571,8 @@ function card(q) {
       h += '<div class="row"><button class="btn main save" data-act="save" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>' + (bz === true ? '저장 중…' : '저장') + '</button>';
       h += '<button class="btn" data-act="close" data-id="' + q.id + '">취소</button>';
       h += '<button class="btn" data-act="attach" data-id="' + q.id + '" style="margin-left:auto"' + (bz ? ' disabled' : '') + '>사진·파일 넣기</button></div>';
-      var em = S.err[q.id];
-      h += '<div class="msg' + (em ? ' bad' : '') + '">' + esc(bz === 'prep' ? '사진 준비 중…' : em || (has ? '글과 첨부를 모두 지우고 저장하면 답이 비워집니다.' : '컴퓨터에서는 스크린샷을 답 칸에 붙여 넣으셔도(⌘V) 됩니다.')) + '</div>';
+      var em = S.err[q.id], tip = has ? SAY.again : SAY.help;
+      h += msgHtml(bz === 'prep' ? '사진 준비 중…' : em || tip, em, [tip, SAY.file]);
     }
   }
   return h + '</div>';
@@ -760,8 +777,8 @@ function pick(id, i) {
     v.by = me(); v.at = Date.now(); return v;
   });
   p.then(function () { done(); if (DEMO) demo.push(); }).catch(function (err) {
-    S.busy[id] = false; if (prev) S.answers[id] = prev; else delete S.answers[id];
-    toast('저장하지 못했습니다(' + (err && err.message || '인터넷 연결') + '). 다시 눌러 주시면 감사하겠습니다'); render();
+    console.error(err); S.busy[id] = false; if (prev) S.answers[id] = prev; else delete S.answers[id];
+    toast('저장하지 못했습니다. 잠시 뒤 다시 눌러 주시면 감사하겠습니다'); render();
   });
 }
 
@@ -775,7 +792,7 @@ function save(id, force) {
     S.busy[id] = false;
     if (d.ok) { delete S.open[id]; delete S.drafts[id]; delete S.conflict[id]; delete S.dfiles[id]; toast('저장했습니다'); render(); return; }
     S.conflict[id] = { answer: d.answer, by: d.by, files: d.files }; render();
-  }).catch(function (err) { S.busy[id] = false; toast((err && err.message ? '저장하지 못했습니다(' + err.message + '). ' : '인터넷 연결이 잠시 끊겨 저장하지 못했습니다. ') + '다시 눌러 주시면 감사하겠습니다'); render(); });
+  }).catch(function (err) { console.error(err); S.busy[id] = false; toast('저장하지 못했습니다. 잠시 뒤 다시 눌러 주시면 감사하겠습니다'); render(); });
 }
 
 // 1분마다 다시 그려 '3분 전' 같은 시간과 작성 중 표시를 새로 맞춘다
@@ -817,10 +834,11 @@ S.name = load('qp_name'); S.admin = load('qp_admin') === '1';
 render();
 // questions.json 과 Firebase 연결을 함께 시작한다(차례로 하면 그만큼 늦다)
 setTimeout(function () { if (S.dead) return; S.slow = true; render(); }, 4000);
-connect().catch(function (err) { S.slow = true; toast('답을 불러오지 못했습니다: ' + (err && err.message)); render(); });
+// 연결이 안 되면 질문이 와 있어도 답을 쓸 수 없으니, 눌러도 안 되는 단추 대신 못 불러왔다는 글만 보인다
+connect().catch(function (err) { console.error(err); S.dead = true; S.slow = false; render(); });
 (DEMO ? (/[?&]intake\b/.test(location.search) ? fetch('intake.json').then(function (r) { return r.json(); }) : Promise.resolve(DEMO_QS)) : fetch('questions.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }))
   .then(function (d) { if (!S.fromFb) { S.qs = d.questions; S.notice = d.notice || []; } render(); })
-  .catch(function (err) { if (!S.qs) { S.dead = true; $app.innerHTML = '<div class="gate"><p>불러오지 못했습니다: ' + esc(err && err.message) + '</p></div>'; } });
+  .catch(function (err) { console.error(err); if (!S.qs) { S.dead = true; render(); } });
 window.__qp = { S: S, demo: function () { return demo; }, addFiles: addFiles }; // 점검용
 </script>
 </body>
