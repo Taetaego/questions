@@ -399,9 +399,9 @@ async function connect() {
   d.onValue(d.ref(db, 'pages/' + PAGE + '/qset/json'), function (snap) {
     var j = snap.val(); S.gotQset = true;
     if (j) try { var o = JSON.parse(j); S.qs = o.questions || []; S.notice = o.notice || []; S.fromFb = true; } catch (e) {}
-    render();
+    render(true);
   });
-  d.onValue(fb.ref(), function (snap) { S.answers = snap.val() || {}; S.live = true; render(); },
+  d.onValue(fb.ref(), function (snap) { S.answers = snap.val() || {}; S.live = true; render(true); },
     function (err) { console.error(err); S.fail = true; render(); });
 }
 
@@ -448,7 +448,34 @@ async function saveAnswer(id, text, base, force) {
 // ---------- 화면 ----------
 // 질문·답·질문 고친 판(qset)이 다 올 때까지 카드를 그리지 않는다: 카드가 먼저 뜨고 답이 하나씩 채워지는 단계 로딩을 없앰(2026-11-21). 4초 넘게 안 오면 있는 것부터 그린다
 function ready() { return S.qs && (((S.live || S.fail) && (S.gotQset || DEMO)) || S.slow); }
-function render() {
+// 다른 분이 쓴 것이 오거나 4초가 되어 저절로 다시 그릴 때, 내가 쓰고 있는 글 칸은 그대로 두고 둘레만 바꾼 뒤 보던 자리에 붙잡는다(2026-12-23 저자). 글 칸까지 새로 만들면 치던 한글이 끊기고, 긴 글은 글 칸 안쪽이 맨 위로 튄다
+// 내가 단추를 눌러서 다시 그릴 때는 하지 않는다: 휴대폰 사파리는 단추를 눌러도 커서가 글 칸에 남아 있어서, 그 글 칸을 붙잡으면 누른 단추가 달아난다
+function drawAround(h) {
+  var box = document.activeElement, next = document.createElement('div');
+  if (!box || box.tagName !== 'TEXTAREA' || !box.dataset.id || (window.event && window.event.type === 'click')) return false;
+  next.innerHTML = h;
+  var twin = next.querySelector('textarea[data-id="' + box.dataset.id + '"]'); if (!twin) return false;
+  var warn = function () { var p = box.previousElementSibling; return p && p.className === 'warn' ? p : null; };
+  var was = box.getBoundingClientRect().top, had = warn();
+  for (var a = box, b = twin; a !== $app; a = a.parentNode, b = b.parentNode) {
+    while (a.previousSibling) a.previousSibling.remove();
+    while (a.nextSibling) a.nextSibling.remove();
+    while (b.previousSibling) a.before(b.parentNode.firstChild);
+    while (b.nextSibling) a.parentNode.append(b.nextSibling);
+    if (a !== box) a.className = b.className;
+  }
+  var see = window.visualViewport || { offsetTop: 0, height: window.innerHeight };   // 휴대폰 자판을 뺀, 지금 눈에 보이는 곳
+  if (was >= see.offsetTop + see.height) return true;   // 글 칸이 화면 아래로 벗어나 있으면 지금 보는 것이 움직이지 않게 그대로 둔다
+  var by = box.getBoundingClientRect().top - was, w = had ? null : warn();
+  if (w) {   // 새로 뜬 상자가 맨 위 줄에 가려질 만큼은 굴리지 않는다
+    var room = w.getBoundingClientRect().top - Math.max($app.querySelector('header.top').getBoundingClientRect().bottom, see.offsetTop);
+    if (room > 0) by = Math.min(by, room);
+  }
+  window.scrollBy(0, by);
+  return true;
+}
+
+function render(auto) {
   if (!ready()) { $app.innerHTML = S.dead ? DEAD : LOADING; return; }
   var act = document.activeElement, actId = act && act.dataset ? act.dataset.id : null, elId = act && act.id && /^qe-/.test(act.id) ? act.id : '';
   var sel = actId || elId ? [act.selectionStart, act.selectionEnd] : null;
@@ -486,6 +513,7 @@ function render() {
   }
   if (done) h += '<div class="row" style="justify-content:center;margin-top:24px"><button class="btn" data-act="export">답 내려받기 (엑셀용 CSV)</button></div>';
   h += '</div>';
+  if (auto && drawAround(h)) return;
   $app.innerHTML = h;
   window.scrollTo(0, y);
   if (elId) {
@@ -762,7 +790,7 @@ var DEMO_QS = { notice: ['https://example.com/', '시험용 안내 글입니다.
 S.name = load('qp_name'); S.admin = load('qp_admin') === '1';
 render();
 // questions.json 과 Firebase 연결을 함께 시작한다(차례로 하면 그만큼 늦다)
-setTimeout(function () { if (S.dead) return; S.slow = true; render(); }, 4000);
+setTimeout(function () { if (S.dead) return; S.slow = true; render(true); }, 4000);
 // 연결이 안 되면 질문이 와 있어도 답을 쓸 수 없으니, 눌러도 안 되는 단추 대신 못 불러왔다는 글만 보인다
 connect().catch(function (err) { console.error(err); S.dead = true; S.slow = false; render(); });
 (DEMO ? Promise.resolve(DEMO_QS) : fetch('questions.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }))
