@@ -474,7 +474,7 @@ async function send() {
     var id = newId();
     if (DEMO) demo.put(id, v); else await fb.putReq(id, v);
     S.mine.push(id); store('rq_mine', JSON.stringify(S.mine.slice(-200)));
-    S.text = ''; S.files = []; S.screen = ''; store('rq_draft', null); S.busy = ''; render();
+    S.text = ''; S.files = []; S.screen = ''; dropText('rq-text'); S.busy = ''; render();
     toast('요청을 보냈습니다');
   } catch (e) {
     console.error(e); S.busy = ''; S.err = SAY.send; render();
@@ -536,7 +536,8 @@ function render() {
   var all = Object.keys(S.reqs).map(function (k) { return Object.assign({ id: k }, S.reqs[k]); }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
   var c = { new: 0, doing: 0, done: 0 };
   all.forEach(function (r) { c[r.status in c ? r.status : 'new']++; });
-  var end = closed(), flt = S.filter || (end ? 'all' : 'open');   // 고르기 전: 기간 안에는 남은 것만, 끝난 뒤에는 그동안의 요청과 답글을 모두
+  var end = closed(); if (!end && !S.opened) { S.opened = true; newOpen(); }
+  var flt = S.filter || (end ? 'all' : 'open');   // 고르기 전: 기간 안에는 남은 것만, 끝난 뒤에는 그동안의 요청과 답글을 모두
 
   var h = '<header class="top"><div class="in">';
   h += '<h1><span class="ttl" data-act="title">' + esc(TITLE) + '</span>' + (S.until ? '<span class="pd" id="period">' + periodText() + '</span>' : '') + ' <span class="who">' + (S.admin ? '<button class="mgr" data-act="admin">관리</button>' : '') + (S.name ? esc(S.name) + '<button data-act="rename">이름 바꾸기</button>' : '<button data-act="rename">이름 넣기</button>') + '</span></h1>';
@@ -596,7 +597,7 @@ function endCard(left, n) {
 function screenList(s) { return String(s == null ? S.screens : s).split(',').map(function (x) { return x.trim().slice(0, 30); }).filter(Boolean).slice(0, 12); }
 
 // 쓰다가 페이지를 닫아도 글이 남게 이 기기에 보관했다가, 다시 열면 쓰던 칸을 열어 이어 쓰게 한다(2026-12-23 저자 '어 셋 다 보관했다가 이어 쓰게 하는 걸로 고고'). 보관하는 자리는 이 주소의 모든 페이지가 함께 써서, 페이지와 칸마다 따로 둔다
-// box: 글 칸의 id(고치기 ed-…, 답글 rp-…). was: 쓰기 시작할 때 저장되어 있던 글. 닫아 둔 사이에 바뀌었으면 바뀐 글도 글 칸 위에 보인다(old). 사진과 파일은 보관하지 않는다
+// box: 글 칸의 id(새 요청 rq-text, 고치기 ed-…, 답글 rp-…). was: 쓰기 시작할 때 저장되어 있던 글. 닫아 둔 사이에 바뀌었으면 바뀐 글도 글 칸 위에 보인다(old). 사진과 파일은 보관하지 않는다
 function keepAt(box) { return 'rq_keep/' + PAGE + '/' + box; }
 function dropText(box) { store(keepAt(box), null); }
 function keepText(box, text, was) { store(keepAt(box), text.trim() && text !== was ? JSON.stringify({ text: text, was: was }) : null); }
@@ -605,6 +606,12 @@ function keptText(box, now) {
   if (!k || typeof k.text !== 'string') return null;
   if (k.text.trim() === now.trim()) { dropText(box); return null; }   // 저장이 끝난 줄 모르고 닫은 글
   return k;
+}
+// 새 요청 칸이 처음 나올 때 쓰던 글을 넣는다. 전에는 모든 요청 페이지가 한 자리(rq_draft)를 함께 써서 다른 고객의 페이지에도 나왔다(2026-12-23 저자 'a').
+// 거기 남아 있는 글은 어느 페이지에서 썼는지 알 수 없어서, 새 요청 칸이 나온 첫 페이지로 한 번만 옮긴다. 이미 쓰던 글이 있으면 덮지 않고 두었다가 다음에 옮긴다
+function newOpen() {
+  var k = keptText('rq-text', ''), before = load('rq_draft'); S.text = k ? k.text : before;
+  if (!k && before) { keepText('rq-text', before, ''); store('rq_draft', null); }
 }
 // again: 페이지를 다시 연 때. 쓰던 글이 있는 칸만 연다
 function edOpen(id, again) {
@@ -740,7 +747,7 @@ $sheet.addEventListener('click', function (e) {
 // ---------- 누르기 ----------
 $app.addEventListener('input', function (e) {
   var box = e.target, v = box.value, rid = box.dataset.rid, eid = box.dataset.eid;
-  if (box.id === 'rq-text') { S.text = v; store('rq_draft', v || null); }
+  if (box.id === 'rq-text') { S.text = v; keepText(box.id, v, ''); }
   else if (rid) { S.rDraft[rid] = v; keepText(box.id, v, S.rOpen[rid].was); }
   else if (eid && S.ed[eid]) { S.ed[eid].text = v; keepText(box.id, v, S.ed[eid].was); }
 });
@@ -840,7 +847,7 @@ function demoConnect() {
 }
 
 // ---------- 시작 ----------
-S.name = load('qp_name'); S.text = load('rq_draft'); S.admin = load('rq_admin') === '1';
+S.name = load('qp_name'); S.admin = load('rq_admin') === '1';
 try { S.mine = JSON.parse(load('rq_mine') || '[]'); } catch (e) { S.mine = []; }
 render();
 setTimeout(function () { if (S.dead) return; S.slow = true; render(); }, 4000);

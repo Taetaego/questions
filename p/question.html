@@ -326,6 +326,7 @@ function joinAns(picks, extra) { return [picks.join(PSEP), String(extra || '').t
 function keepAt(id) { return 'qp_keep/' + PAGE + '/' + id; }
 function dropText(id) { store(keepAt(id), null); }
 function words(id, full) { var q = qOf(id); return isPick(q) ? splitAns(q, full).extra : full; }   // 저장된 답에서 글 칸에 쓰는 부분
+function whole(id, text) { var q = qOf(id); return isPick(q) ? joinAns(splitAns(q, ans(id).answer).picks, text) : text; }   // 글 칸의 글에 지금 고른 보기를 붙인, 저장할 답
 function keepText(id) {
   var text = S.drafts[id] || '', was = S.bases[id] || '';
   store(keepAt(id), text.trim() && text !== words(id, was) ? JSON.stringify({ text: text, was: was }) : null);
@@ -643,7 +644,8 @@ function card(q) {
     if (other) h += '<div class="warn">' + esc(shown(ed.name)) + '님도 지금 이 질문에 답을 쓰고 계십니다. 답이 겹치지 않게 서로 말씀을 맞춰 주시면 감사하겠습니다.</div>';
     var c = S.conflict[q.id], bz = S.busy[q.id];
     if (c) {
-      h += '<div class="warn">' + (c.old ? '' : '방금 ') + (c.by ? '<b>' + esc(c.by) + '</b>님이 ' : '<b>다른 분</b>이 ') + (c.answer || c.files ? '먼저 답을 저장했습니다.' : '답을 지웠습니다.') + (c.answer ? '<div class="ans">' + esc(c.answer) + '</div>' : ' ') + '어떻게 하시겠습니까?</div>';
+      var by = pk && c.by === me() ? '' : c.by;   // 보기를 누르면 저장된 이름이 누른 사람으로 바뀌어서, 글을 바꾼 분의 이름은 알 수 없다
+      h += '<div class="warn">' + (c.old ? '' : '방금 ') + (by ? '<b>' + esc(by) + '</b>님이 ' : '<b>다른 분</b>이 ') + (c.answer || c.files ? '먼저 답을 저장했습니다.' : '답을 지웠습니다.') + (c.answer ? '<div class="ans">' + esc(c.answer) + '</div>' : ' ') + '어떻게 하시겠습니까?</div>';
       h += '<div class="row"><button class="btn main" data-act="append" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>그 답 밑에 내 답 덧붙이기</button>';
       h += '<button class="btn red" data-act="force" data-id="' + q.id + '"' + (c.old ? ' data-old' : '') + (bz ? ' disabled' : '') + '>내 답으로 덮어쓰기</button>';
       h += '<button class="btn" data-act="close" data-id="' + q.id + '">내 답 버리기</button></div>';
@@ -832,11 +834,11 @@ $app.addEventListener('click', function (e) {
     S.open[id] = true; S.drafts[id] = '적어 둔 대로: ' + dv; S.bases[id] = ''; S.dfiles[id] = []; S.bfiles[id] = []; S.bwas[id] = false;
     save(id, false);
   } else if (act === 'append') {
-    var c = S.conflict[id];
-    S.drafts[id] = (c.answer ? c.answer + '\n\n' : '') + '(' + me() + ') ' + (S.drafts[id] || '');
+    var c = S.conflict[id], theirs = words(id, c.answer);   // 고른 보기는 저장할 때 붙으므로 글만 잇는다. 보기까지 이으면 두 번 적힌다(2026-12-23 저자 'a')
+    S.drafts[id] = (theirs ? theirs + '\n\n' : '') + '(' + me() + ') ' + (S.drafts[id] || '');
     S.dfiles[id] = fileList(c.files).concat((S.dfiles[id] || []).filter(function (f) { return !(c.files && c.files[f.id]); }));
     S.bfiles[id] = Object.keys(c.files || {});
-    S.bases[id] = c.answer; delete S.conflict[id];
+    S.bases[id] = whole(id, theirs); delete S.conflict[id];
     save(id, false);
   }
 });
@@ -854,7 +856,8 @@ function pick(id, i) {
   var text = joinAns(ps, cur.extra), prev = S.answers[id];
   var opt = JSON.parse(JSON.stringify(a)); if (text) opt.answer = text; else delete opt.answer; opt.by = me(); opt.at = Date.now();
   S.answers[id] = opt; S.busy[id] = 'pick'; render();
-  var done = function () { S.busy[id] = false; if (S.open[id]) S.bases[id] = text; };
+  // 쓰기 시작할 때 본 답(S.bases)은 고른 보기만 바꾼다. 그사이 다른 분이 바꾼 글까지 넣으면, 저장할 때 묻지 않고 그 글을 덮어쓴다(2026-12-23 저자 'a')
+  var done = function () { S.busy[id] = false; if (S.open[id]) S.bases[id] = joinAns(ps, words(id, S.bases[id])); };
   var p;
   if (DEMO) p = new Promise(function (res) { setTimeout(function () { var c = demo.db[id] || {}; if (text) c.answer = text; else delete c.answer; c.by = me(); c.at = Date.now(); demo.db[id] = c; res(); }, 120); });
   else p = fb.runTransaction(fb.ref(id), function (c) {
@@ -873,8 +876,7 @@ function pick(id, i) {
 // 휴대폰 알림은 여기서 보내지 않는다. 고른 시간에만 저장소 .github/request_digest.py가 모아 보낸다(2026-11-25 저자 '내가 선택한 시간에만').
 function save(id, force) {
   keepText(id); S.busy[id] = true; render();
-  var text = (S.drafts[id] || '').trim(), base = S.bases[id], sq = qOf(id);
-  if (isPick(sq)) text = joinAns(splitAns(sq, ans(id).answer).picks, text);
+  var text = whole(id, (S.drafts[id] || '').trim()), base = S.bases[id];
   var after = !!(text || (S.dfiles[id] || []).length);
   saveAnswer(id, text, base, force).then(function (d) {
     S.busy[id] = false;
