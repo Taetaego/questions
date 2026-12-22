@@ -1,0 +1,24 @@
+# 맥이 꺼졌을 때 폰 깨우기: 15분마다 깨어나 켜진 맥이 없고 새 요청·답이 있으면 폰에 내용 없는 푸시를 보낸다.
+# 하는 일은 ../alert_wake.py 머리말. 손으로 돌리기: GitHub 저장소 Actions 탭 → 맥이 꺼졌을 때 폰 깨우기 → Run workflow.
+name: 맥이 꺼졌을 때 폰 깨우기
+on:
+  schedule:
+    - cron: '3,18,33,48 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alert-wake
+  cancel-in-progress: false
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -I .github/alert_wake.py
+        env:
+          QP_FEED: ${{ secrets.QP_FEED }}
+          TAE_BOX: ${{ secrets.TAE_BOX }}
+          TAE_TOPIC: ${{ secrets.TAE_TOPIC }}
+          TAE_SENDER: ${{ secrets.TAE_SENDER }}
