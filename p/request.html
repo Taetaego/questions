@@ -480,6 +480,26 @@ async function esave(id) {
 // ---------- 화면 ----------
 // 요청·안내 글·기간·화면 목록이 다 올 때까지 그리지 않는다: 칸이 하나씩 끼어드는 단계 로딩을 없앰(2026-11-21). 4초 넘게 안 오면 있는 것부터 그린다. 기간을 모르는 동안은 그리지 않는다(끝난 페이지에 새 요청 칸이 잠깐 나오지 않게). 끝난 페이지는 요청 목록까지 기다린다(처리한 수가 안내에 나중에 끼어들지 않게)
 function ready() { var list = S.live || S.fail; return (list && (DEMO || (S.got.note && S.got.until && S.got.screens))) || (S.slow && S.got.until && (list || !closed())); }
+// 다른 분이 쓴 것이 오거나, 4초가 되거나, 넣은 사진이 준비되거나, 앞에 쓴 것이 뒤늦게 저장되어 저절로 다시 그릴 때, 내가 쓰고 있는 글 칸은 그대로 두고 둘레만 바꾼 뒤 보던 자리에 붙잡는다(2026-12-23 저자). 글 칸까지 새로 만들면 치던 한글이 끊기고, 위에 새 요청이 끼어들 때 고치기·답글 칸이 밀리고, 긴 글은 글 칸 안쪽이 맨 위로 튄다
+// render()를 부르는 쪽이 고르지 않고 늘 여기서 판단한다(부르는 쪽마다 적었더니 빠뜨린 곳이 나왔다). 단추를 누른 그 순간에는 하지 않는다: 휴대폰 사파리는 단추를 눌러도 커서가 글 칸에 남아 있어서, 그 글 칸을 붙잡으면 누른 단추가 달아난다
+function drawAround(h) {
+  var box = document.activeElement, next = document.createElement('div');
+  if (!box || box.tagName !== 'TEXTAREA' || (window.event && window.event.type === 'click')) return false;
+  next.innerHTML = h;
+  var twin = next.querySelector('textarea[id="' + box.id + '"]'); if (!twin || twin.value !== box.value.replace(/^\n/, '')) return false;   // 저장해서 닫히거나 보내서 비워지는 칸은 새로 그린다(맨 앞 줄바꿈 하나는 새로 만든 글 칸에서 빠져서 빼고 견준다)
+  var was = box.getBoundingClientRect().top;
+  for (var a = box, b = twin; a !== $app; a = a.parentNode, b = b.parentNode) {
+    while (a.previousSibling) a.previousSibling.remove();
+    while (a.nextSibling) a.nextSibling.remove();
+    while (b.previousSibling) a.before(b.parentNode.firstChild);
+    while (b.nextSibling) a.parentNode.append(b.nextSibling);
+    if (a !== box) a.className = b.className;
+  }
+  var see = window.visualViewport || { offsetTop: 0, height: window.innerHeight };   // 휴대폰 자판을 뺀, 지금 눈에 보이는 곳
+  if (was < see.offsetTop + see.height) window.scrollBy(0, box.getBoundingClientRect().top - was);   // 글 칸이 화면 아래로 벗어나 있으면 지금 보는 것이 움직이지 않게 그대로 둔다
+  return true;
+}
+
 function render() {
   if (!ready()) { $app.innerHTML = S.dead ? DEAD : LOADING; return; }
   var act = document.activeElement, focusId = act && act.tagName === 'TEXTAREA' ? act.id : '', sel = focusId ? [act.selectionStart, act.selectionEnd] : null;
@@ -517,8 +537,8 @@ function render() {
     h += '</div>';
   }
 
-  // 목록
-  var list = all.filter(function (r) { return flt === 'all' || r.status !== 'done'; });
+  // 목록. 고치는 중이거나 답글을 쓰는 중인 요청은 끝으로 바뀌어도 저장하거나 취소할 때까지 남겨 둔다(쓰던 글 칸이 사라지지 않게)
+  var list = all.filter(function (r) { return flt === 'all' || r.status !== 'done' || S.ed[r.id] || S.rOpen[r.id]; });
   h += '<h2>' + (flt === 'all' ? '모든 요청' : '남은 요청') + '</h2>';
   if (S.fail) h += '<div class="warn">요청을 불러오지 못했습니다. 잠시 뒤 다시 열어 주시면 감사하겠습니다</div>';
   else if (!S.live) h += '<div class="warn wait">요청을 불러오는 중입니다…</div>';
@@ -526,6 +546,7 @@ function render() {
   list.forEach(function (r) { h += card(r); });
   h += '</div>';
 
+  if (drawAround(h)) return;
   $app.innerHTML = h;
   window.scrollTo(0, y);
   var t = focusId && document.getElementById(focusId);

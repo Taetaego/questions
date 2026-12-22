@@ -422,9 +422,9 @@ async function connect() {
   d.onValue(d.ref(db, 'pages/' + PAGE + '/qset/json'), function (snap) {
     var j = snap.val(); S.gotQset = true;
     if (j) try { var o = JSON.parse(j); S.qs = o.questions || []; S.notice = o.notice || []; S.fromFb = true; } catch (e) {}
-    render(true);
+    render();
   });
-  d.onValue(fb.ref(), function (snap) { S.answers = snap.val() || {}; S.live = true; render(true); },
+  d.onValue(fb.ref(), function (snap) { S.answers = snap.val() || {}; S.live = true; render(); },
     function (err) { console.error(err); S.fail = true; render(); });
 }
 
@@ -471,13 +471,15 @@ async function saveAnswer(id, text, base, force) {
 // ---------- 화면 ----------
 // 질문·답·질문 고친 판(qset)이 다 올 때까지 카드를 그리지 않는다: 카드가 먼저 뜨고 답이 하나씩 채워지는 단계 로딩을 없앰(2026-11-21). 4초 넘게 안 오면 있는 것부터 그린다
 function ready() { return S.qs && (((S.live || S.fail) && (S.gotQset || DEMO)) || S.slow); }
-// 다른 분이 쓴 것이 오거나 4초가 되어 저절로 다시 그릴 때, 내가 쓰고 있는 글 칸은 그대로 두고 둘레만 바꾼 뒤 보던 자리에 붙잡는다(2026-12-23 저자). 글 칸까지 새로 만들면 치던 한글이 끊기고, 긴 글은 글 칸 안쪽이 맨 위로 튄다
-// 내가 단추를 눌러서 다시 그릴 때는 하지 않는다: 휴대폰 사파리는 단추를 눌러도 커서가 글 칸에 남아 있어서, 그 글 칸을 붙잡으면 누른 단추가 달아난다
+// 다른 분이 쓴 것이 오거나, 4초가 되거나, 넣은 사진이 준비되거나, 앞에 쓴 답이 뒤늦게 저장되어 저절로 다시 그릴 때, 내가 쓰고 있는 글 칸(저자는 질문 고치는 칸도)은 그대로 두고 둘레만 바꾼 뒤 보던 자리에 붙잡는다(2026-12-23 저자). 글 칸까지 새로 만들면 치던 한글이 끊기고, 긴 글은 글 칸 안쪽이 맨 위로 튄다
+// render()를 부르는 쪽이 고르지 않고 늘 여기서 판단한다(부르는 쪽마다 적었더니 빠뜨린 곳이 나왔다). 단추를 누른 그 순간에는 하지 않는다: 휴대폰 사파리는 단추를 눌러도 커서가 글 칸에 남아 있어서, 그 글 칸을 붙잡으면 누른 단추가 달아난다
 function drawAround(h) {
   var box = document.activeElement, next = document.createElement('div');
-  if (!box || box.tagName !== 'TEXTAREA' || !box.dataset.id || (window.event && window.event.type === 'click')) return false;
+  if (!box || !/^(TEXTAREA|INPUT)$/.test(box.tagName) || (window.event && window.event.type === 'click')) return false;
   next.innerHTML = h;
-  var twin = next.querySelector('textarea[data-id="' + box.dataset.id + '"]'); if (!twin) return false;
+  var twin = next.querySelector(box.id ? '[id="' + box.id + '"]' : 'textarea[data-id="' + box.dataset.id + '"]'); if (!twin) return false;
+  // 저장한 답이 다른 분의 답과 겹쳐 '어떻게 할까요?'가 새로 뜰 때는 붙잡지 않는다. 붙잡으면 골라야 할 그 상자가 맨 위 줄 뒤로 올라가서 저장이 안 된 줄 모른다
+  if (next.querySelectorAll('[data-act="force"]').length > $app.querySelectorAll('[data-act="force"]').length) return false;
   var warn = function () { var p = box.previousElementSibling; return p && p.className === 'warn' ? p : null; };
   var was = box.getBoundingClientRect().top, had = warn();
   for (var a = box, b = twin; a !== $app; a = a.parentNode, b = b.parentNode) {
@@ -498,7 +500,7 @@ function drawAround(h) {
   return true;
 }
 
-function render(auto) {
+function render() {
   if (!ready()) { $app.innerHTML = S.dead ? DEAD : LOADING; return; }
   var act = document.activeElement, actId = act && act.dataset ? act.dataset.id : null, elId = act && act.id && /^qe-/.test(act.id) ? act.id : '';
   var sel = actId || elId ? [act.selectionStart, act.selectionEnd] : null;
@@ -518,11 +520,11 @@ function render(auto) {
   else if (!S.live) h += '<div class="warn wait">답을 불러오는 중입니다…</div>';
 
   if (S.notice.length) {
-    h += '<details class="notice" open><summary>먼저 알아 두실 것</summary><div class="body">' + md(S.notice.join('\n\n')) + '</div></details>';
+    h += '<details class="notice"' + (S.shut ? '' : ' open') + '><summary>먼저 알아 두실 것</summary><div class="body">' + md(S.notice.join('\n\n')) + '</div></details>';
   }
   // 개인정보 안내는 '먼저 읽어 주세요'(질문 목록에서 오는 글)와 따로, 늘 보이게 고정(2026-11-23 저자 '1번만 넣고')
   h += '<div class="pvnote">이 페이지의 답은 링크를 아시는 분이면 누구나 볼 수 있어서, 회원 개인정보(이름·연락처·생년월일)는 빼고 적어 주시면 감사하겠습니다.</div>';
-  var shown = items.filter(function (q) { return S.filter === 'all' || !hasAns(ans(q.id)) || S.open[q.id]; });
+  var shown = items.filter(function (q) { return S.filter === 'all' || !hasAns(ans(q.id)) || S.open[q.id] || S.qe[q.id]; });   // 답을 쓰는 중이거나 저자가 고치는 중인 질문은 답이 달려도 남겨 둔다
   if (!shown.length) h += '<div class="empty-all">모든 질문에 답이 달렸습니다. 감사합니다!<br><br><button class="btn" data-act="filter" data-v="all">전체 답 보기</button></div>';
   var lastCat = null;
   shown.forEach(function (q) {
@@ -536,7 +538,7 @@ function render(auto) {
   }
   if (done) h += '<div class="row" style="justify-content:center;margin-top:24px"><button class="btn" data-act="export">답 내려받기 (엑셀용 CSV)</button></div>';
   h += '</div>';
-  if (auto && drawAround(h)) return;
+  if (drawAround(h)) return;
   $app.innerHTML = h;
   window.scrollTo(0, y);
   if (elId) {
@@ -710,6 +712,8 @@ $sheet.addEventListener('click', function (e) {
 });
 
 // ---------- 누르기 ----------
+// 접어 둔 맨 위 안내는 다시 그려도 접은 채로 둔다(2026-12-23 저자). 기기에는 적어 두지 않아서 페이지를 새로 열면 펴져 있다
+document.addEventListener('toggle', function (e) { if (e.target.className === 'notice') S.shut = !e.target.open; }, true);
 $app.addEventListener('input', function (e) {
   if (e.target.dataset.qe) { S.qe[e.target.dataset.qe][e.target.dataset.k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; return; }
   if (e.target.tagName === 'TEXTAREA') S.drafts[e.target.dataset.id] = e.target.value;
@@ -862,11 +866,11 @@ var DEMO_QS = { notice: ['https://example.com/', '시험용 안내 글입니다.
 S.name = load('qp_name'); S.admin = load('qp_admin') === '1';
 render();
 // questions.json 과 Firebase 연결을 함께 시작한다(차례로 하면 그만큼 늦다)
-setTimeout(function () { if (S.dead) return; S.slow = true; render(true); }, 4000);
+setTimeout(function () { if (S.dead) return; S.slow = true; render(); }, 4000);
 // 연결이 안 되면 질문이 와 있어도 답을 쓸 수 없으니, 눌러도 안 되는 단추 대신 못 불러왔다는 글만 보인다
 connect().catch(function (err) { console.error(err); S.dead = true; S.slow = false; render(); });
 (DEMO ? (/[?&]intake\b/.test(location.search) ? fetch('intake.json').then(function (r) { return r.json(); }) : Promise.resolve(DEMO_QS)) : fetch('questions.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }))
-  .then(function (d) { if (!S.fromFb) { S.qs = d.questions; S.notice = d.notice || []; } render(true); })
+  .then(function (d) { if (!S.fromFb) { S.qs = d.questions; S.notice = d.notice || []; } render(); })
   .catch(function (err) { console.error(err); if (!S.qs) { S.dead = true; render(); } });
 window.__qp = { S: S, demo: function () { return demo; }, addFiles: addFiles }; // 점검용
 </script>
