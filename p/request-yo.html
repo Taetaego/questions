@@ -403,7 +403,7 @@ async function connect() {
   // 기간을 가장 먼저 받는다: 요청이 많아 목록이 늦게 와도 새 요청 칸을 보일지 바로 안다
   d.onValue(R('settings/until'), function (s) { S.until = s.val() || 0; S.got.until = 1; render(); });
   d.onValue(R('requests'), function (s) { S.reqs = s.val() || {}; S.live = true; render(); },
-    function (err) { toast('요청을 불러오지 못했습니다: ' + err.message); });
+    function (err) { toast('요청을 불러오지 못했어요: ' + err.message); });
   d.onValue(R('settings/hours'), function (s) { S.hours = s.val() || ''; });
   d.onValue(R('settings/note'), function (s) { S.note = s.val() || ''; S.got.note = 1; render(); });
   d.onValue(R('settings/screens'), function (s) { S.screens = s.val() || ''; S.got.screens = 1; render(); });
@@ -432,7 +432,7 @@ async function send() {
     if (DEMO) demo.put(id, v); else await fb.putReq(id, v);
     S.mine.push(id); store('rq_mine', JSON.stringify(S.mine.slice(-200)));
     S.text = ''; S.files = []; S.screen = ''; store('rq_draft', null); S.busy = ''; render();
-    toast('요청을 보냈습니다');
+    toast('요청을 보냈어요');
   } catch (e) {
     S.busy = ''; S.err = '보내지 못했어요: ' + (e && e.message || '인터넷 연결을 확인해 주세요'); render();
   }
@@ -456,7 +456,7 @@ async function esave(id) {
     var v = { text: text || null, files: map };
     if (DEMO) demo.edit(id, v); else await fb.editReq(id, v);
     gone.forEach(function (k) { if (DEMO) delete demo.blobs[k]; else fb.delBlob(k); });
-    delete S.ed[id]; toast('고친 내용을 저장했습니다'); render();
+    delete S.ed[id]; toast('고친 내용을 저장했어요'); render();
   } catch (err) { e.busy = ''; e.err = '저장하지 못했어요: ' + (err && err.message || '인터넷 연결을 확인해 주세요'); render(); }
 }
 
@@ -503,8 +503,8 @@ function render() {
   // 목록
   var list = all.filter(function (r) { return flt === 'all' || r.status !== 'done'; });
   h += '<h2>' + (flt === 'all' ? '모든 요청' : '남은 요청') + '</h2>';
-  if (!S.live) h += '<div class="warn wait">요청을 불러오는 중입니다…</div>';
-  else if (!list.length) h += '<div class="empty-all">' + (all.length ? '남은 요청이 없어요.' : end ? '남겨 주신 요청이 없어요.' : '아직 요청이 없습니다.') + '</div>';
+  if (!S.live) h += '<div class="warn wait">요청을 불러오는 중이에요…</div>';
+  else if (!list.length) h += '<div class="empty-all">' + (all.length ? '남은 요청이 없어요.' : end ? '남겨 주신 요청이 없어요.' : '아직 요청이 없어요.') + '</div>';
   list.forEach(function (r) { h += card(r); });
   h += '</div>';
 
@@ -752,7 +752,7 @@ S.name = load('qp_name'); S.text = load('rq_draft'); S.admin = load('rq_admin') 
 try { S.mine = JSON.parse(load('rq_mine') || '[]'); } catch (e) { S.mine = []; }
 render();
 setTimeout(function () { if (S.dead) return; S.slow = true; render(); }, 4000);
-connect().catch(function (err) { S.dead = true; $app.innerHTML = '<div class="gate"><p>불러오지 못했습니다: ' + esc(err && err.message) + '</p></div>'; });
+connect().catch(function (err) { S.dead = true; $app.innerHTML = '<div class="gate"><p>불러오지 못했어요: ' + esc(err && err.message) + '</p></div>'; });
 window.__rq = { S: S, demo: function () { return demo; }, addFiles: addFiles }; // 점검용
 </script>
 </body>
