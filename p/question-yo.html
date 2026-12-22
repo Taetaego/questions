@@ -794,7 +794,7 @@ setTimeout(function () { if (S.dead) return; S.slow = true; render(true); }, 400
 // 연결이 안 되면 질문이 와 있어도 답을 쓸 수 없으니, 눌러도 안 되는 단추 대신 못 불러왔다는 글만 보인다
 connect().catch(function (err) { console.error(err); S.dead = true; S.slow = false; render(); });
 (DEMO ? Promise.resolve(DEMO_QS) : fetch('questions.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }))
-  .then(function (d) { if (!S.fromFb) { S.qs = d.questions; S.notice = d.notice || []; } render(); })
+  .then(function (d) { if (!S.fromFb) { S.qs = d.questions; S.notice = d.notice || []; } render(true); })
   .catch(function (err) { console.error(err); if (!S.qs) { S.dead = true; render(); } });
 window.__qp = { S: S, demo: function () { return demo; }, addFiles: addFiles }; // 점검용
 </script>
