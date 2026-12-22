@@ -500,7 +500,7 @@ function render() {
   var list = all.filter(function (r) { return flt === 'all' || r.status !== 'done'; });
   h += '<h2>' + (flt === 'all' ? '모든 요청' : '남은 요청') + '</h2>';
   if (!S.live) h += '<div class="warn wait">요청을 불러오는 중입니다…</div>';
-  else if (!list.length) h += '<div class="empty-all">' + (all.length ? '남은 요청이 없습니다.' : end ? '남겨 주신 요청이 없어요.' : '아직 요청이 없습니다.') + '</div>';
+  else if (!list.length) h += '<div class="empty-all">' + (all.length ? '남은 요청이 없어요.' : end ? '남겨 주신 요청이 없어요.' : '아직 요청이 없습니다.') + '</div>';
   list.forEach(function (r) { h += card(r); });
   h += '</div>';
 
