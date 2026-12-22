@@ -9,7 +9,10 @@
   4. 새 요청은 바로 깨우고, 답은 마지막 답에서 5분이 지나야 깨운다. 덜 지난 답만 있으면 여기서 기다렸다가 1~3 을 한 번 더 본다.
 저장소와 실행 기록이 공개라서 개수와 상태만 찍는다. 페이지 이름·제목·보관함·주제·번호·주소·응답 본문은 찍지 않는다.
 필요한 값(환경 변수): QP_FEED 알림 목록 열쇠, TAE_BOX 보관함, TAE_TOPIC 숨은 주제, TAE_SENDER {"project","sender","pem"} JSON.
-손으로 돌리기: python3 -I .github/alert_wake.py [보기|시험]   ← '보기'는 보내지 않고 할 일만 찍고, '시험'은 번호 셈만 확인한다.
+손으로 돌리기: python3 -I .github/alert_wake.py [보기|시험|깨우기]
+  보기   보내지 않고 할 일만 찍음
+  시험   번호 셈만 확인함
+  깨우기 새 글이 없어도 깨우는 푸시를 한 번 보냄 (보내는 길 확인, Actions 의 Run workflow 칸에서도 고름). 새 글이 없으면 폰에는 아무것도 안 뜸
 """
 import base64, hashlib, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
@@ -192,10 +195,14 @@ def wake(sender, topic):
         time.sleep(RETRY)
 
 
-def run(dry):
+def run(dry, force=False):
     box, topic, raw = (os.environ.get(k, "").strip() for k in ("TAE_BOX", "TAE_TOPIC", "TAE_SENDER"))
     if not (box and topic and raw):
         print("알림 설정 없음")
+        return 0
+    if force:
+        wake(json.loads(raw), topic)
+        print("시험으로 깨움")
         return 0
     feed = os.environ.get("QP_FEED", "").strip()
     if not feed:
@@ -247,7 +254,7 @@ def main():
         selftest()
         return
     try:
-        code = run("보기" in sys.argv[1:])
+        code = run("보기" in sys.argv[1:], "깨우기" in sys.argv[1:])
     except Exception as e:  # 오류 글에는 주소가 섞일 수 있어 종류만 찍는다
         print(f"실패 {type(e).__name__}")
         code = 1

@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
+    inputs:
+      wake:
+        description: 새 글이 없어도 깨우는 푸시를 한 번 보냄 (보내는 길 확인)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -16,7 +21,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -I .github/alert_wake.py
+      - run: python3 -I .github/alert_wake.py ${{ inputs.wake && '깨우기' || '' }}
         env:
           QP_FEED: ${{ secrets.QP_FEED }}
           TAE_BOX: ${{ secrets.TAE_BOX }}
