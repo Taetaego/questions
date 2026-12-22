@@ -17,7 +17,7 @@
     --tile: 88px;
   }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }   /* 목록이 짧아져 스크롤 막대가 사라져도 화면이 옆으로 움직이지 않게 */
   body {
     margin: 0; background: var(--bg); color: var(--ink);
     font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
@@ -141,7 +141,7 @@
   .note .nh { font-size: 13px; color: var(--sub); font-weight: 600; margin-bottom: 2px; }
   .note p { margin: 0; white-space: pre-wrap; }
   .note a { color: var(--accent); }
-  .pd { font-size: 12px; font-weight: 400; color: var(--sub); margin-left: 6px; white-space: nowrap; }   /* 수정 기간: 제목 옆 작게(2026-11-20 저자 '잘 안 보이게, 정 없다') */
+  .pd { font-size: 12px; font-weight: 400; color: var(--sub); margin-left: 6px; white-space: nowrap; position: relative; top: -2px; }   /* 수정 기간: 제목 옆 작게(2026-11-20 저자 '잘 안 보이게, 정 없다') */
   details.note summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 8px; }
   details.note summary::-webkit-details-marker { display: none; }
   details.note .nh { margin: 0; flex: none; }
@@ -165,6 +165,11 @@
   .warn.wait { background: var(--tint); color: var(--sub); }
   .st.s-doing { background: var(--doing-bg); color: var(--doing); font-weight: 600; }
   .st.s-done::before { content: "✓ "; }
+  /* 수정 기간이 끝난 뒤 새 요청 칸 자리에 나오는 안내 */
+  .end { margin-top: 16px; padding: 20px; }
+  .end h2 { margin: 0 0 6px; font-size: 19px; font-weight: 700; color: var(--ink); }
+  .end p { margin: 0; }
+  .end p + p { margin-top: 12px; font-size: 15px; color: var(--sub); }
   /* 불러오는 동안(2026-11-22 저자 "로딩중 이펙트"): 0.15초 안에 다 오면 아예 안 보이고, 늦을 때만 돌이 + 빈 카드가 반짝인다 */
   .loading { max-width: 640px; margin: 0 auto; padding: 28px 16px 0; animation: ldin .25s .15s both; }
   .ld-head { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--sub); font-size: 14px; margin-bottom: 18px; }
@@ -189,7 +194,7 @@
 // 요청 페이지: 작업하다 생기는 요청(글 + 스크린샷·파일)을 받는다. 저장은 Firebase Realtime Database.
 //   pages/<PAGE>/requests/<id> = { text, by, at, status: new|doing|done, screen(고른 화면 이름), seen: { by, at }(끝난 요청을 쓴 쪽이 '확인했어요' 누름), reply: { text, at }(처리 답글, 관리 기기에서만 씀), files: { <fid>: { name, type, size, w, h, t(작은 사진) } } }
 //   pages/<PAGE>/blobs/<fid>   = { d: 원본(data URL) }  ← 크게 볼 때만 불러온다
-//   pages/<PAGE>/settings      = { hours: "9,18", note, until } (until: 수정 기간이 끝나는 때, 밀리초. 2026-11-20 저자 '한 달 수정 타이머') ← 모아 받는 알림 시간(한국 시간, 정시)과 맨 위 한마디. 제목을 10번 누르면 나오는 설정 화면에서 바꾼다
+//   pages/<PAGE>/settings      = { hours: "9,18", note, until } (until: 수정 기간이 끝나는 때, 밀리초. 2026-11-20 저자 '한 달 수정 타이머'. 지나면 새 요청을 막고 안내를 보인다) ← 모아 받는 알림 시간(한국 시간, 정시)과 맨 위 한마디. 제목을 10번 누르면 나오는 설정 화면에서 바꾼다
 // 알림: 저장소의 .github/request_digest.py(맥 launchd 1분마다 + GitHub Actions 15분마다 대신)가 정한 시간이 지나면 그사이 들어온, 아직 '새 요청'인 것의 수를 ntfy로 한 번 보낸다.
 // 아래 값은 '새 질문 페이지.sh 요청'이 채운다.
 var KIND = 'request';
@@ -205,7 +210,7 @@ var STATUS = { new: '새 요청', doing: '하는 중', done: '끝' };
 
 var DEMO = /[?&]demo\b/.test(location.search);
 var LOADING = '<div class="loading" role="status" aria-live="polite"><div class="ld-head"><svg class="spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" pathLength="100"/></svg>불러오는 중…</div><div class="sk h1"></div><div class="sk h2"></div><div class="sk h3"></div></div>';
-var S = { got: {}, slow: false, ed: {}, mine: [], note: '', sheetNote: '', rOpen: {}, rDraft: {}, rBusy: {}, name: '', reqs: {}, live: false, filter: 'open', text: '', files: [], busy: '', err: '', admin: false, hours: '', sheetHours: null, until: 0, sheetUntil: '', screens: '', sheetScreens: '', screen: '' };
+var S = { got: {}, slow: false, ed: {}, mine: [], note: '', sheetNote: '', rOpen: {}, rDraft: {}, rBusy: {}, name: '', reqs: {}, live: false, filter: '', text: '', files: [], busy: '', err: '', admin: false, hours: '', sheetHours: null, until: 0, sheetUntil: '', screens: '', sheetScreens: '', screen: '' };
 var $app = document.getElementById('app'), $pick = document.getElementById('pick'), $viewer = document.getElementById('viewer'), $sheet = document.getElementById('sheet');
 var fb = null;
 
@@ -391,15 +396,20 @@ async function connect() {
     setScreens: function (s) { return s ? d.set(R('settings/screens'), s) : d.remove(R('settings/screens')); },
     setUntil: function (ms) { return ms ? d.set(R('settings/until'), ms) : d.remove(R('settings/until')); }
   };
+  // 기간을 가장 먼저 받는다: 요청이 많아 목록이 늦게 와도 새 요청 칸을 보일지 바로 안다
+  d.onValue(R('settings/until'), function (s) { S.until = s.val() || 0; S.got.until = 1; render(); });
   d.onValue(R('requests'), function (s) { S.reqs = s.val() || {}; S.live = true; render(); },
     function (err) { toast('요청을 불러오지 못했습니다: ' + err.message); });
   d.onValue(R('settings/hours'), function (s) { S.hours = s.val() || ''; });
   d.onValue(R('settings/note'), function (s) { S.note = s.val() || ''; S.got.note = 1; render(); });
-  d.onValue(R('settings/until'), function (s) { S.until = s.val() || 0; S.got.until = 1; render(); });
   d.onValue(R('settings/screens'), function (s) { S.screens = s.val() || ''; S.got.screens = 1; render(); });
 }
 
+// 수정 기간이 끝났는지(2026-12-22 저자 '무료 수정 기간 30일이 다 되었습니다 하고 요청 자동으로 막아지게'). 날짜를 정하지 않은 페이지(until 0)는 끝나지 않는다
+function closed() { return S.until > 0 && Date.now() >= S.until; }
+
 async function send() {
+  if (closed()) { toast('수정 기간이 끝나 요청을 보내지 못했어요'); render(); return; }   // 쓰는 사이에 끝난 때
   var text = S.text.trim();
   if (!text && !S.files.length) { S.err = '요청 내용을 적거나 스크린샷을 넣어 주세요'; render(); return; }
   S.err = ''; var files = {}, n = S.files.length;
@@ -427,6 +437,7 @@ async function send() {
 // 요청 고치기: 쓴 사람(이 기기에서 보낸 요청)과 운영진. 새 첨부 원본을 먼저 올리고, 글·첨부 목록을 바꾼 뒤, 뺀 첨부 원본을 지운다
 async function esave(id) {
   var e = S.ed[id]; if (!e) return;
+  if (closed() && !S.admin) { delete S.ed[id]; toast('수정 기간이 끝나 고친 내용을 저장하지 못했어요'); render(); return; }
   var text = e.text.trim();
   if (!text && !e.files.length) { e.err = '요청 내용을 적거나 첨부를 넣어 주세요'; render(); return; }
   e.busy = 'save'; e.err = ''; render();
@@ -446,8 +457,8 @@ async function esave(id) {
 }
 
 // ---------- 화면 ----------
-// 요청·안내 글·기간·화면 목록이 다 올 때까지 그리지 않는다: 칸이 하나씩 끼어드는 단계 로딩을 없앰(2026-11-21). 4초 넘게 안 오면 있는 것부터 그린다
-function ready() { return (S.live && (DEMO || (S.got.note && S.got.until && S.got.screens))) || S.slow; }
+// 요청·안내 글·기간·화면 목록이 다 올 때까지 그리지 않는다: 칸이 하나씩 끼어드는 단계 로딩을 없앰(2026-11-21). 4초 넘게 안 오면 있는 것부터 그린다. 기간을 모르는 동안은 그리지 않는다(끝난 페이지에 새 요청 칸이 잠깐 나오지 않게)
+function ready() { return (S.live && (DEMO || (S.got.note && S.got.until && S.got.screens))) || (S.slow && S.got.until); }
 function render() {
   if (!ready()) { $app.innerHTML = LOADING; return; }
   var act = document.activeElement, focusId = act && act.tagName === 'TEXTAREA' ? act.id : '', sel = focusId ? [act.selectionStart, act.selectionEnd] : null;
@@ -455,37 +466,41 @@ function render() {
   var all = Object.keys(S.reqs).map(function (k) { return Object.assign({ id: k }, S.reqs[k]); }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
   var c = { new: 0, doing: 0, done: 0 };
   all.forEach(function (r) { c[r.status in c ? r.status : 'new']++; });
+  var end = closed(), flt = S.filter || (end ? 'all' : 'open');   // 고르기 전: 기간 안에는 남은 것만, 끝난 뒤에는 그동안의 요청과 답글을 모두
 
   var h = '<header class="top"><div class="in">';
   h += '<h1><span class="ttl" data-act="title">' + esc(TITLE) + '</span>' + (S.until ? '<span class="pd" id="period">' + periodText() + '</span>' : '') + ' <span class="who">' + (S.admin ? '<button class="mgr" data-act="admin">관리</button>' : '') + (S.name ? esc(S.name) + '<button data-act="rename">이름 바꾸기</button>' : '<button data-act="rename">이름 넣기</button>') + '</span></h1>';
   h += '<div class="count"><span>남은 요청 <b>' + (c.new + c.doing) + '</b> · 끝 ' + c.done + '</span>';
-  h += '<span class="seg"><button data-act="filter" data-v="open" class="' + (S.filter === 'open' ? 'on' : '') + '">남은 것</button>';
-  h += '<button data-act="filter" data-v="all" class="' + (S.filter === 'all' ? 'on' : '') + '">전체</button></span></div>';
+  h += '<span class="seg"><button data-act="filter" data-v="open" class="' + (flt === 'open' ? 'on' : '') + '">남은 것</button>';
+  h += '<button data-act="filter" data-v="all" class="' + (flt === 'all' ? 'on' : '') + '">전체</button></span></div>';
   h += '</div></header><div class="wrap">';
 
-  // 맨 위 한마디는 접어 둔다(2026-11-20 저자 '길게 넣으니 계속 내려야 함'). 첫 줄만 보이고 누르면 펼침. 펼친 상태는 다시 그려도 유지
-  if (S.note) h += '<details class="note" id="note-d"' + (S.noteOpen ? ' open' : '') + '><summary><span class="nh">알려 드려요</span><span class="nprev">' + esc(mdPlain(S.note.split('\n').filter(function (x) { return x.trim(); })[0])) + '</span><span class="nmore">' + (S.noteOpen ? '접기' : '펼치기') + '</span></summary>' + md(S.note) + '</details>';
+  if (end) h += endCard(c.new + c.doing, S.live && !all.length);
+  else {
+    // 맨 위 한마디는 접어 둔다(2026-11-20 저자 '길게 넣으니 계속 내려야 함'). 첫 줄만 보이고 누르면 펼침. 펼친 상태는 다시 그려도 유지
+    if (S.note) h += '<details class="note" id="note-d"' + (S.noteOpen ? ' open' : '') + '><summary><span class="nh">알려 드려요</span><span class="nprev">' + esc(mdPlain(S.note.split('\n').filter(function (x) { return x.trim(); })[0])) + '</span><span class="nmore">' + (S.noteOpen ? '접기' : '펼치기') + '</span></summary>' + md(S.note) + '</details>';
 
-  // 새 요청 쓰기
-  var busy = !!S.busy;
-  // 요청 안내는 늘 보이게 고정(2026-11-23 저자 '맨 위 한마디보다 안내문구가 항상 볼 수 있게'). 접지 않고 설정과 상관없이 그린다
-  h += '<div class="note" id="rq-guide"><div class="nh">요청 전에 읽어 주세요</div><p>보내 주신 요청은 <b>영업일(주말·공휴일 빼고) 기준 5일 안에</b> 처리해 드려요.\n현재 여러 프로젝트를 동시에 진행하고 있어서, 요청은 들어온 순서대로 모아 정해진 일정에 맞춰 반영하고 있어요 🥲\n화면을 한 번 쭉 둘러보시고 고칠 점을 <b>모아서 한 번에</b> 올려 주시면 훨씬 빨리 반영할 수 있어요!\n수정 기간 안에 남겨 주신 요청까지 꼭 처리할게요 🙂\n\n이 페이지는 링크를 아는 분이면 누구나 볼 수 있어요. 스크린샷에 회원 이름·연락처·생년월일 같은 개인정보가 보이면 <b>가리고</b> 올려 주세요 🙏</p></div>';
-  h += '<h2>새 요청</h2><div class="card" id="rq-form">';
-  // 어느 화면 이야기인지 한 번 누르기(2026-11-20 저자 '어 해', 무기고 Catalyst '고르게 하기'). 안 골라도 됨. 목록은 설정 창에서
-  var scs = screenList();
-  if (scs.length) h += '<div class="chips" aria-label="어느 화면인지(안 골라도 돼요)">' + scs.map(function (x) { return '<button data-act="scr" data-v="' + esc(x) + '" class="' + (S.screen === x ? 'on' : '') + '">' + esc(x) + '</button>'; }).join('') + '</div>';
-  h += '<textarea id="rq-text" placeholder="바꾸거나 더하면 좋을 것을 적어 주세요. 스크린샷을 같이 넣으면 빨리 알아볼 수 있어요.">' + esc(S.text) + '</textarea>';
-  h += attHtml(S.files, 'draft', !busy);
-  h += '<div class="row"><button class="btn" data-act="attach"' + (busy ? ' disabled' : '') + '>사진·파일 넣기</button>';
-  h += '<button class="btn main send push" data-act="send"' + (busy ? ' disabled' : '') + '>' + (S.busy === 'prep' ? '사진 준비 중' : (S.busy || '요청 보내기')) + '</button></div>';
-  h += '<div class="msg' + (S.err ? ' bad' : '') + '">' + esc(S.err || '컴퓨터에서는 스크린샷을 이 칸에 붙여 넣거나(⌘V) 끌어다 놓아도 돼요.') + '</div>';
-  h += '</div>';
+    // 새 요청 쓰기
+    var busy = !!S.busy;
+    // 요청 안내는 늘 보이게 고정(2026-11-23 저자 '맨 위 한마디보다 안내문구가 항상 볼 수 있게'). 접지 않고 설정과 상관없이 그린다
+    h += '<div class="note" id="rq-guide"><div class="nh">요청 전에 읽어 주세요</div><p>보내 주신 요청은 <b>영업일(주말·공휴일 빼고) 기준 5일 안에</b> 처리해 드려요.\n현재 여러 프로젝트를 동시에 진행하고 있어서, 요청은 들어온 순서대로 모아 정해진 일정에 맞춰 반영하고 있어요 🥲\n화면을 한 번 쭉 둘러보시고 고칠 점을 <b>모아서 한 번에</b> 올려 주시면 훨씬 빨리 반영할 수 있어요!\n수정 기간 안에 남겨 주신 요청까지 꼭 처리할게요 🙂\n\n이 페이지는 링크를 아는 분이면 누구나 볼 수 있어요. 스크린샷에 회원 이름·연락처·생년월일 같은 개인정보가 보이면 <b>가리고</b> 올려 주세요 🙏</p></div>';
+    h += '<h2>새 요청</h2><div class="card" id="rq-form">';
+    // 어느 화면 이야기인지 한 번 누르기(2026-11-20 저자 '어 해', 무기고 Catalyst '고르게 하기'). 안 골라도 됨. 목록은 설정 창에서
+    var scs = screenList();
+    if (scs.length) h += '<div class="chips" aria-label="어느 화면인지(안 골라도 돼요)">' + scs.map(function (x) { return '<button data-act="scr" data-v="' + esc(x) + '" class="' + (S.screen === x ? 'on' : '') + '">' + esc(x) + '</button>'; }).join('') + '</div>';
+    h += '<textarea id="rq-text" placeholder="바꾸거나 더하면 좋을 것을 적어 주세요. 스크린샷을 같이 넣으면 빨리 알아볼 수 있어요.">' + esc(S.text) + '</textarea>';
+    h += attHtml(S.files, 'draft', !busy);
+    h += '<div class="row"><button class="btn" data-act="attach"' + (busy ? ' disabled' : '') + '>사진·파일 넣기</button>';
+    h += '<button class="btn main send push" data-act="send"' + (busy ? ' disabled' : '') + '>' + (S.busy === 'prep' ? '사진 준비 중' : (S.busy || '요청 보내기')) + '</button></div>';
+    h += '<div class="msg' + (S.err ? ' bad' : '') + '">' + esc(S.err || '컴퓨터에서는 스크린샷을 이 칸에 붙여 넣거나(⌘V) 끌어다 놓아도 돼요.') + '</div>';
+    h += '</div>';
+  }
 
   // 목록
-  var list = all.filter(function (r) { return S.filter === 'all' || r.status !== 'done'; });
-  h += '<h2>' + (S.filter === 'all' ? '모든 요청' : '남은 요청') + '</h2>';
+  var list = all.filter(function (r) { return flt === 'all' || r.status !== 'done'; });
+  h += '<h2>' + (flt === 'all' ? '모든 요청' : '남은 요청') + '</h2>';
   if (!S.live) h += '<div class="warn wait">요청을 불러오는 중입니다…</div>';
-  else if (!list.length) h += '<div class="empty-all">' + (all.length ? '남은 요청이 없습니다.' : '아직 요청이 없습니다.') + '</div>';
+  else if (!list.length) h += '<div class="empty-all">' + (all.length ? '남은 요청이 없습니다.' : end ? '남겨 주신 요청이 없습니다.' : '아직 요청이 없습니다.') + '</div>';
   list.forEach(function (r) { h += card(r); });
   h += '</div>';
 
@@ -495,12 +510,18 @@ function render() {
   if (t) { t.focus({ preventScroll: true }); try { t.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
 }
 
+// 기간이 끝나면 맨 위 한마디, 요청 안내, 새 요청 칸 대신 이것만 나온다. left: 아직 처리 안 된 요청 수, none: 받은 요청이 하나도 없음
+function endCard(left, none) {
+  return '<div class="card end" id="rq-end"><h2>이용해 주셔서 감사합니다</h2><p>무료 수정 기간 30일이 다 되었습니다.</p>' +
+    '<p>새 요청은 더 받지 않습니다.' + (none ? '' : ' 남겨 주신 요청과 답글은 아래에서 계속 보실 수 있습니다.') + (left ? ' 기간 안에 남겨 주신 요청은 끝까지 처리하겠습니다.' : '') + '</p></div>';
+}
+
 function screenList(s) { return String(s == null ? S.screens : s).split(',').map(function (x) { return x.trim().slice(0, 30); }).filter(Boolean).slice(0, 12); }
 
 function card(r) {
   var st = r.status in STATUS ? r.status : 'new';
   var h = '<div class="card c-' + st + '" id="r-' + r.id + '">';
-  var canEdit = S.admin || S.mine.indexOf(r.id) >= 0, ed = S.ed[r.id];
+  var canEdit = S.admin || (S.mine.indexOf(r.id) >= 0 && !closed()), ed = canEdit && S.ed[r.id];
   h += '<div class="head"><span class="st s-' + st + '">' + STATUS[st] + '</span>' + (r.screen ? '<span class="scr">' + esc(r.screen) + '</span>' : '') + '<span>' + esc(r.by || '익명') + ' · ' + ago(r.at) + '</span>';
   if (canEdit) h += '<button class="ebtn" data-act="eopen" data-id="' + r.id + '"' + (ed ? ' disabled' : '') + '>고치기</button>';
   h += '</div>';
@@ -573,7 +594,7 @@ function drawSheet(msg) {
   h += '<p>쉼표로 나눠 적으면 새 요청 칸 위에 누르는 단추로 나옵니다(6개 이하가 좋아요). 비우면 안 나옵니다.</p>';
   h += '<input id="sheet-screens" maxlength="300" placeholder="홈,일정,회원명단,회비,가입신청,기타" value="' + esc(S.sheetScreens) + '" style="width:100%;height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:0 12px">';
   h += '<h3 style="margin-top:18px">수정 기간</h3>';
-  h += '<p>끝나는 날을 숫자 8자리로 쓰면(예: 20261220) 그날 밤 12시까지 남은 시간이 제목 옆에 작게 \'수정 기간 29일 12시간\'처럼 보입니다. 비우고 저장하면 사라집니다.</p>';
+  h += '<p>끝나는 날을 숫자 8자리로 쓰면(예: 20261220) 그날 밤 12시까지 남은 시간이 제목 옆에 작게 \'수정 기간 29일 12시간\'처럼 보입니다. 12시가 지나면 새 요청 칸과 맨 위 한마디가 저절로 사라지고 \'무료 수정 기간 30일이 다 되었습니다\' 안내가 나옵니다. 다시 열려면 날짜를 뒤로 미뤄 저장하고, 기간 없이 계속 받으려면 비우고 저장하면 됩니다.</p>';
   h += '<input id="sheet-until" inputmode="numeric" maxlength="8" placeholder="20261220" value="' + esc(S.sheetUntil) + '" style="width:100%;height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:0 12px">';
   h += '<h3 style="margin-top:18px">알림 시간</h3>';
   h += '<p>고른 시간(한국 시간, 정시)마다 그사이 들어온 새 요청 수를 휴대폰으로 한 번에 보냅니다. 새 요청이 없으면 보내지 않습니다. \'하는 중\'·\'끝\'으로 바꾼 요청은 알림 개수에 넣지 않습니다. 맥이 1분마다 확인해 정한 시간에 맞춰 보내고, 맥이 모두 꺼져 있으면 GitHub이 대신 보내 늦을 수 있습니다.</p>';
