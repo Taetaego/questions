@@ -100,6 +100,7 @@
   .hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 10px 0; }
   .hours button { height: 40px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 14px; padding: 0; }
   .hours button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .hours button:disabled { opacity: .5; }
   .topic { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; word-break: break-all; color: var(--ink); }
   .note { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--accent-soft); border-radius: 12px; padding: 12px 16px; margin-top: 16px; }
   .note .nh { font-size: 13px; color: var(--sub); font-weight: 600; margin-bottom: 2px; }
@@ -156,6 +157,10 @@
 
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff;
     padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); }
+  /* 저장이 오래 걸릴 때 나오는 한 줄. 아래에 깔린 단추를 막지 않고, 좁은 휴대폰에서 세 줄이 되어도 페이지 맨 끝(.wrap 아래 여백 96px)을 가리지 않는다 */
+  #late .toast { bottom: 16px; width: max-content; padding: 8px 16px; line-height: 1.45; pointer-events: none; }
+  #late span { display: inline-block; }
+  #late:not(:empty) ~ .toast { bottom: 100px; }   /* 그동안 뜨는 다른 짧은 글은 그 위에 나온다 */
 
   /* 조용한 유리(2026-11-20 저자 'B로'): 유리는 위 머리줄에만. 투명 줄이기 설정·못 그리는 브라우저는 단색 */
   header.top { background: rgba(238, 243, 239, .74); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); border-bottom: 1px solid rgba(22, 38, 29, .07); }
@@ -187,6 +192,7 @@
 </head>
 <body>
 <div id="app"></div>
+<div id="late" role="status"></div>
 <input type="file" id="pick" multiple hidden>
 <div class="viewer" id="viewer"></div>
 <div class="sheet" id="sheet"></div>
@@ -213,7 +219,9 @@ var DEAD = '<div class="gate"><p>불러오지 못했어요. 잠시 뒤 다시 �
 var SAY = {
   help: '컴퓨터에서는 스크린샷을 답 칸에 붙여 넣어도(⌘V) 돼요.',
   again: '글과 첨부를 모두 지우고 저장하면 답이 비워져요.',
-  file: '파일을 넣지 못했어요. 다시 넣어 주세요'
+  file: '파일을 넣지 못했어요. 다시 넣어 주세요',
+  late: '저장이 오래 걸리고 있어요. 인터넷 연결을 확인해 주세요',
+  kept: '. 쓰신 글은 그대로 있어요'
 };
 var S = { hours: '', sheetHours: [], admin: false, qe: {}, qerr: {}, fromFb: false, sheetNotice: '', name: '', qs: null, notice: [], answers: {}, filter: 'all', open: {}, drafts: {}, dfiles: {}, bfiles: {}, bwas: {}, bases: {}, conflict: {}, busy: {}, err: {}, live: false };
 var $app = document.getElementById('app'), $pick = document.getElementById('pick'), $viewer = document.getElementById('viewer'), $sheet = document.getElementById('sheet');
@@ -273,6 +281,20 @@ function toast(t) {
   var el = document.createElement('div'); el.className = 'toast'; el.textContent = t;
   document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2500);
 }
+// 저장이 10초 넘게 안 끝나면 화면 아래에 한 줄을 띄우고, 끝나면 거둔다(2026-12-23 저자 '어 안내 한 줄이랑 시간 단추 잠그기 둘 다 고고')
+// 저장소는 인터넷이 끊겨도 실패했다고 알리지 않고 이어질 때까지 기다리기만 한다. 사진이 여러 장이면 한 장마다 따로 재서, 잘 올라가는 동안에는 띄우지 않는다
+var waiting = 0;   // 10초가 넘은 저장 수
+function late(p) {
+  var on = false, t = setTimeout(function () {
+    on = true; waiting++;
+    sayLate(SAY.late + (document.querySelector('[readonly]') ? SAY.kept : ''));   // 저장하느라 잠긴 글 칸이 있으면, 쓴 글이 그대로 있다고도 알린다
+  }, 10000);
+  function end() { clearTimeout(t); if (on && !--waiting) sayLate(''); }
+  p.then(end, end);
+  return p;
+}
+// 문장마다 한 덩어리로 묶어, 폭이 좁아도 줄은 문장이 끝나는 자리에서만 바뀐다
+function sayLate(x) { document.getElementById('late').innerHTML = x && '<div class="toast"><span>' + esc(x).replace(/\. /g, '.</span> <span>') + '</span></div>'; }
 function ans(id) { return S.answers[id] || {}; }
 function fileList(map) { return Object.keys(map || {}).map(function (k) { return { id: k, meta: map[k] }; }); }
 function hasAns(a) { return !!(a && (a.answer || (a.files && Object.keys(a.files).length))); }
@@ -392,13 +414,13 @@ async function connect() {
   var d = await import(base + 'firebase-database.js');
   var db = d.getDatabase(app.initializeApp({ databaseURL: DB_URL }));
   fb = { db: db, ref: function (p) { return d.ref(db, 'pages/' + PAGE + '/answers' + (p ? '/' + p : '')); },
-         set: d.set, remove: d.remove, runTransaction: d.runTransaction, onDisconnect: d.onDisconnect,
-         putBlob: function (fid, data) { return d.set(d.ref(db, 'pages/' + PAGE + '/blobs/' + fid), { d: data }); },
+         set: d.set, remove: d.remove, runTransaction: function (r, f) { return late(d.runTransaction(r, f)); }, onDisconnect: d.onDisconnect,
+         putBlob: function (fid, data) { return late(d.set(d.ref(db, 'pages/' + PAGE + '/blobs/' + fid), { d: data })); },
          getBlob: function (fid) { return d.get(d.ref(db, 'pages/' + PAGE + '/blobs/' + fid + '/d')).then(function (s) { return s.val(); }); },
          delBlob: function (fid) { return d.remove(d.ref(db, 'pages/' + PAGE + '/blobs/' + fid)).catch(function () {}); } };
-  fb.saveQs = function (v) { return d.set(d.ref(db, 'pages/' + PAGE + '/qset'), v); };
+  fb.saveQs = function (v) { return late(d.set(d.ref(db, 'pages/' + PAGE + '/qset'), v)); };
   // 알림 시간(한국 시간 정시, "9,18" 꼴): pages/<PAGE>/settings/hours. 저장소 .github/request_digest.py가 읽는다
-  fb.setHours = function (h) { return d.set(d.ref(db, 'pages/' + PAGE + '/settings/hours'), h); };
+  fb.setHours = function (h) { return late(d.set(d.ref(db, 'pages/' + PAGE + '/settings/hours'), h)); };
   d.onValue(d.ref(db, 'pages/' + PAGE + '/settings/hours'), function (snap) { S.hours = snap.val() || ''; });
   d.onValue(d.ref(db, 'pages/' + PAGE + '/qset/json'), function (snap) {
     var j = snap.val(); S.gotQset = true;
@@ -635,20 +657,20 @@ function openSheet() {
   S.admin = true; store('qp_admin', '1'); S.sheetNotice = S.notice.join('\n\n'); S.sheetHours = hourList(S.hours); render(); drawSheet(); $sheet.classList.add('on');
 }
 function drawSheet(msg) {
-  var h = '<div class="sheet-in"><button class="sheet-x" data-s="close" aria-label="닫기">✕</button><h3>운영진 모드</h3>';
+  var off = S.sheetBusy ? ' disabled' : '', h = '<div class="sheet-in"><button class="sheet-x" data-s="close" aria-label="닫기">✕</button><h3>운영진 모드</h3>';
   h += '<p>이 기기에서 질문마다 \'질문 고치기\' 단추와 맨 아래 \'질문 더하기\' 단추가 보입니다.</p>';
   h += '<h3 style="margin-top:16px">먼저 읽어 주세요 글</h3><p>맨 위 상자에 보이는 글입니다. 빈 줄로 문단을 나눕니다. 모두 지우고 저장하면 상자가 사라집니다.</p>';
   h += '<textarea id="sheet-notice"' + (S.sheetBusy ? ' readonly' : '') + ' maxlength="5000">' + esc(S.sheetNotice) + '</textarea>';
-  h += '<div class="row"><button class="btn main" data-s="save"' + (S.sheetBusy ? ' disabled' : '') + '>글 저장</button><button class="btn push" data-s="close">닫기</button></div>';
-  h += '<div class="msg">' + esc(S.sheetBusy ? '저장 중…' : msg || '') + '</div>';
+  h += '<div class="row"><button class="btn main" data-s="save"' + off + '>글 저장</button><button class="btn push" data-s="close">닫기</button></div>';
+  h += '<div class="msg">' + esc(S.sheetBusy === 'text' ? '저장 중…' : msg || '') + '</div>';
   var hs = S.sheetHours;
   h += '<h3 style="margin-top:18px">알림 시간</h3>';
   h += '<p>고른 시간(한국 시간, 정시)마다 그사이 새로 달리거나 고쳐진 답 수를 휴대폰으로 한 번에 보냅니다. 그사이 답이 없으면 보내지 않습니다. 맥이 1분마다 확인해 정한 시간에 맞춰 보내고, 맥이 모두 꺼져 있으면 GitHub이 대신 보내 늦을 수 있습니다.</p>';
   h += '<div class="hours">';
-  for (var i = 0; i < 24; i++) h += '<button data-s="hour" data-v="' + i + '" class="' + (hs.indexOf(i) >= 0 ? 'on' : '') + '">' + i + '시</button>';
+  for (var i = 0; i < 24; i++) h += '<button data-s="hour" data-v="' + i + '"' + off + ' class="' + (hs.indexOf(i) >= 0 ? 'on' : '') + '">' + i + '시</button>';
   h += '</div><p>' + (hs.length ? '지금 고른 시간: 매일 ' + hs.map(function (x) { return x + '시'; }).join(' · ') : '고른 시간이 없어 알림이 가지 않습니다.') + '</p>';
-  h += '<div class="row"><button class="btn main" data-s="hsave">시간 저장</button><button class="btn" data-s="test">시험 알림 보내기</button></div>';
-  h += '<div class="msg">' + esc(S.hmsg || '') + '</div>';
+  h += '<div class="row"><button class="btn main" data-s="hsave"' + off + '>시간 저장</button><button class="btn" data-s="test">시험 알림 보내기</button></div>';
+  h += '<div class="msg">' + esc(S.sheetBusy === 'hours' ? '저장 중…' : S.hmsg || '') + '</div>';
   h += '<p style="margin-top:14px">휴대폰 ntfy 앱에서 아래 주제를 구독하면 알림을 받습니다.</p><div class="topic">' + esc(NTFY) + '</div>';
   h += '<div class="row" style="margin-top:14px"><button class="btn" data-s="off">이 기기에서 운영진 모드 끄기</button></div>';
   $sheet.innerHTML = h + '</div>';
@@ -665,7 +687,8 @@ $sheet.addEventListener('click', function (e) {
     S.sheetHours.sort(function (a, b) { return a - b; }); drawSheet();
   } else if (s === 'hsave') {
     var val = S.sheetHours.join(',');
-    (DEMO ? Promise.resolve() : fb.setHours(val)).then(function () { S.hours = val; hdone('저장했습니다'); }).catch(function (err) { hdone('저장하지 못했어요: ' + err.message); });
+    S.sheetBusy = 'hours'; drawSheet();   // 'text'(글)든 'hours'(알림 시간)든 하나를 저장하는 동안 창 전체를 잠근다
+    (DEMO ? Promise.resolve() : fb.setHours(val)).then(function () { S.sheetBusy = ''; S.hours = val; hdone('저장했습니다'); }).catch(function (err) { S.sheetBusy = ''; hdone('저장하지 못했어요: ' + err.message); });
   } else if (s === 'test') {
     if (DEMO || !NTFY) { hdone('시험 화면에서는 보내지 않습니다'); return; }
     // ntfy가 거절해도(429 하루 한도 등) fetch는 성공으로 끝나니 응답 번호를 본다
@@ -674,8 +697,8 @@ $sheet.addEventListener('click', function (e) {
       .catch(function () { hdone('보내지 못했어요: 인터넷 연결을 확인해 주세요'); });
   } else if (s === 'save') {
     var notice = S.sheetNotice.split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean);
-    S.sheetBusy = true; drawSheet();
-    saveQs(S.qs, notice).then(function () { S.sheetBusy = false; S.notice = notice; render(); drawSheet('저장했습니다'); }).catch(function (err) { S.sheetBusy = false; drawSheet('저장하지 못했어요: ' + err.message); });
+    S.sheetBusy = 'text'; drawSheet();
+    saveQs(S.qs, notice).then(function () { S.sheetBusy = ''; S.notice = notice; render(); drawSheet('저장했습니다'); }).catch(function (err) { S.sheetBusy = ''; drawSheet('저장하지 못했어요: ' + err.message); });
   } else if (s === 'off') {
     S.admin = false; S.qe = {}; store('qp_admin', null); $sheet.classList.remove('on'); render();
   } else if (s === 'close') { $sheet.classList.remove('on'); }

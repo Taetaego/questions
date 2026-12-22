@@ -98,6 +98,10 @@
   .gate p { color: var(--sub); margin: 0; }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff;
     padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); }
+  /* 저장이 오래 걸릴 때 나오는 한 줄. 아래에 깔린 단추를 막지 않고, 좁은 휴대폰에서 세 줄이 되어도 페이지 맨 끝(.wrap 아래 여백 96px)을 가리지 않는다 */
+  #late .toast { bottom: 16px; width: max-content; padding: 8px 16px; line-height: 1.45; pointer-events: none; }
+  #late span { display: inline-block; }
+  #late:not(:empty) ~ .toast { bottom: 100px; }   /* 그동안 뜨는 다른 짧은 글은 그 위에 나온다 */
   .drop { outline: 2px dashed var(--accent); outline-offset: 4px; }
 
   /* 첨부: 사진은 같은 크기 네모, 파일은 한 줄씩. 올리기 전·후 크기가 같다 */
@@ -140,6 +144,7 @@
   .hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 10px 0; }
   .hours button { height: 40px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 14px; padding: 0; }
   .hours button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .hours button:disabled { opacity: .5; }
   .note { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--accent-soft); border-radius: 12px; padding: 12px 16px; margin-top: 16px; }
   .note .nh { font-size: 13px; color: var(--sub); font-weight: 600; margin-bottom: 2px; }
   .note p { margin: 0; white-space: pre-wrap; }
@@ -194,6 +199,7 @@
 </head>
 <body>
 <div id="app"></div>
+<div id="late" role="status"></div>
 <input type="file" id="pick" multiple hidden>
 <div class="viewer" id="viewer"></div>
 <div class="sheet" id="sheet"></div>
@@ -225,7 +231,9 @@ var SAY = {
   blankEd: '요청 내용을 적거나 첨부를 넣어 주세요',
   file: '파일을 넣지 못했어요. 다시 넣어 주세요',
   send: '보내지 못했어요. 잠시 뒤 다시 눌러 주세요',
-  save: '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요'
+  save: '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요',
+  late: '저장이 오래 걸리고 있어요. 인터넷 연결을 확인해 주세요',
+  kept: '. 쓰신 글은 그대로 있어요'
 };
 var S = { got: {}, slow: false, ed: {}, mine: [], note: '', sheetNote: '', rOpen: {}, rDraft: {}, rBusy: {}, name: '', reqs: {}, live: false, filter: '', text: '', files: [], busy: '', err: '', admin: false, hours: '', sheetHours: null, until: 0, sheetUntil: '', screens: '', sheetScreens: '', screen: '' };
 var $app = document.getElementById('app'), $pick = document.getElementById('pick'), $viewer = document.getElementById('viewer'), $sheet = document.getElementById('sheet');
@@ -282,6 +290,20 @@ function toast(t) {
   var el = document.createElement('div'); el.className = 'toast'; el.textContent = t;
   document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2500);
 }
+// 저장이 10초 넘게 안 끝나면 화면 아래에 한 줄을 띄우고, 끝나면 거둔다(2026-12-23 저자 '어 안내 한 줄이랑 시간 단추 잠그기 둘 다 고고')
+// 저장소는 인터넷이 끊겨도 실패했다고 알리지 않고 이어질 때까지 기다리기만 한다. 사진이 여러 장이면 한 장마다 따로 재서, 잘 올라가는 동안에는 띄우지 않는다
+var waiting = 0;   // 10초가 넘은 저장 수
+function late(p) {
+  var on = false, t = setTimeout(function () {
+    on = true; waiting++;
+    sayLate(SAY.late + (document.querySelector('[readonly]') ? SAY.kept : ''));   // 저장하느라 잠긴 글 칸이 있으면, 쓴 글이 그대로 있다고도 알린다
+  }, 10000);
+  function end() { clearTimeout(t); if (on && !--waiting) sayLate(''); }
+  p.then(end, end);
+  return p;
+}
+// 문장마다 한 덩어리로 묶어, 폭이 좁아도 줄은 문장이 끝나는 자리에서만 바뀐다
+function sayLate(x) { document.getElementById('late').innerHTML = x && '<div class="toast"><span>' + esc(x).replace(/\. /g, '.</span> <span>') + '</span></div>'; }
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
 function hourList(s) { return String(s || '').split(',').filter(Boolean).map(Number).filter(function (h) { return h >= 0 && h < 24; }).sort(function (a, b) { return a - b; }); }
@@ -406,19 +428,19 @@ async function connect() {
   var db = d.getDatabase(app.initializeApp({ databaseURL: DB_URL }));
   var R = function (p) { return d.ref(db, 'pages/' + PAGE + '/' + p); };
   fb = {
-    putBlob: function (fid, data) { return d.set(R('blobs/' + fid), { d: data }); },
+    putBlob: function (fid, data) { return late(d.set(R('blobs/' + fid), { d: data })); },
     getBlob: function (fid) { return d.get(R('blobs/' + fid + '/d')).then(function (s) { return s.val(); }); },
     delBlob: function (fid) { return d.remove(R('blobs/' + fid)).catch(function () {}); },
-    putReq: function (id, v) { return d.set(R('requests/' + id), v); },
-    setStatus: function (id, st) { return d.set(R('requests/' + id + '/status'), st); },
-    setReply: function (id, v) { return v ? d.set(R('requests/' + id + '/reply'), v) : d.remove(R('requests/' + id + '/reply')); },
-    delReq: function (id) { return d.remove(R('requests/' + id)); },
-    editReq: function (id, v) { return d.update(R('requests/' + id), v); },
-    setHours: function (h) { return d.set(R('settings/hours'), h); },
-    setNote: function (t) { return t ? d.set(R('settings/note'), t) : d.remove(R('settings/note')); },
-    setSeen: function (id, v) { return d.set(R('requests/' + id + '/seen'), v); },
-    setScreens: function (s) { return s ? d.set(R('settings/screens'), s) : d.remove(R('settings/screens')); },
-    setUntil: function (ms) { return ms ? d.set(R('settings/until'), ms) : d.remove(R('settings/until')); }
+    putReq: function (id, v) { return late(d.set(R('requests/' + id), v)); },
+    setStatus: function (id, st) { return late(d.set(R('requests/' + id + '/status'), st)); },
+    setReply: function (id, v) { return late(v ? d.set(R('requests/' + id + '/reply'), v) : d.remove(R('requests/' + id + '/reply'))); },
+    delReq: function (id) { return late(d.remove(R('requests/' + id))); },
+    editReq: function (id, v) { return late(d.update(R('requests/' + id), v)); },
+    setHours: function (h) { return late(d.set(R('settings/hours'), h)); },
+    setNote: function (t) { return late(t ? d.set(R('settings/note'), t) : d.remove(R('settings/note'))); },
+    setSeen: function (id, v) { return late(d.set(R('requests/' + id + '/seen'), v)); },
+    setScreens: function (s) { return late(s ? d.set(R('settings/screens'), s) : d.remove(R('settings/screens'))); },
+    setUntil: function (ms) { return late(ms ? d.set(R('settings/until'), ms) : d.remove(R('settings/until'))); }
   };
   // 기간을 가장 먼저 받는다: 요청이 많아 목록이 늦게 와도 새 요청 칸을 보일지 바로 안다
   d.onValue(R('settings/until'), function (s) { S.until = s.val() || 0; S.got.until = 1; render(); },
@@ -653,7 +675,7 @@ function drawSheet(msg) {
   h += '<h3 style="margin-top:18px">알림 시간</h3>';
   h += '<p>고른 시간(한국 시간, 정시)마다 그사이 들어온 새 요청 수를 휴대폰으로 한 번에 보냅니다. 새 요청이 없으면 보내지 않습니다. \'하는 중\'·\'끝\'으로 바꾼 요청은 알림 개수에 넣지 않습니다. 맥이 1분마다 확인해 정한 시간에 맞춰 보내고, 맥이 모두 꺼져 있으면 GitHub이 대신 보내 늦을 수 있습니다.</p>';
   h += '<div class="hours">';
-  for (var i = 0; i < 24; i++) h += '<button data-s="hour" data-v="' + i + '" class="' + (hs.indexOf(i) >= 0 ? 'on' : '') + '">' + i + '시</button>';
+  for (var i = 0; i < 24; i++) h += '<button data-s="hour" data-v="' + i + '"' + (ro ? ' disabled' : '') + ' class="' + (hs.indexOf(i) >= 0 ? 'on' : '') + '">' + i + '시</button>';
   h += '</div><p>' + (hs.length ? '지금 고른 시간: 매일 ' + hs.map(function (x) { return x + '시'; }).join(' · ') : '고른 시간이 없어 알림이 가지 않습니다.') + '</p>';
   h += '<div class="row"><button class="btn main" data-s="save"' + (ro ? ' disabled' : '') + '>저장</button><button class="btn" data-s="test">시험 알림 보내기</button><button class="btn push" data-s="close">닫기</button></div>';
   h += '<div class="msg">' + esc(ro ? '저장 중…' : msg || '') + '</div>';
