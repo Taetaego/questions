@@ -76,6 +76,7 @@
   }
   textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
   .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .row + textarea { margin-top: 8px; }   /* 빨간 '내 답으로 덮어쓰기' 단추가 글 칸에 붙지 않게(2026-12-23 저자) */
   .row .push { margin-left: auto; }
   .qedit label { display: block; font-size: 13px; color: var(--sub); margin: 10px 0 4px; }
   .qedit label:first-child { margin-top: 0; }
