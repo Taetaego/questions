@@ -170,6 +170,10 @@
   .end h2 { margin: 0 0 6px; font-size: 19px; font-weight: 700; color: var(--ink); }
   .end p { margin: 0; }
   .end p + p { margin-top: 12px; font-size: 15px; color: var(--sub); }
+  .end .say { display: inline-block; text-wrap: balance; }   /* 문장 하나가 한 덩어리: 다 안 들어가면 문장째 다음 줄로 간다 */
+  .end .swap { display: grid; }
+  .end .swap > span { grid-area: 1 / 1; }
+  .end .off { visibility: hidden; }
   /* 불러오는 동안(2026-11-22 저자 "로딩중 이펙트"): 0.15초 안에 다 오면 아예 안 보이고, 늦을 때만 돌이 + 빈 카드가 반짝인다 */
   .loading { max-width: 640px; margin: 0 auto; padding: 28px 16px 0; animation: ldin .25s .15s both; }
   .ld-head { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--sub); font-size: 14px; margin-bottom: 18px; }
@@ -457,8 +461,8 @@ async function esave(id) {
 }
 
 // ---------- 화면 ----------
-// 요청·안내 글·기간·화면 목록이 다 올 때까지 그리지 않는다: 칸이 하나씩 끼어드는 단계 로딩을 없앰(2026-11-21). 4초 넘게 안 오면 있는 것부터 그린다. 기간을 모르는 동안은 그리지 않는다(끝난 페이지에 새 요청 칸이 잠깐 나오지 않게)
-function ready() { return (S.live && (DEMO || (S.got.note && S.got.until && S.got.screens))) || (S.slow && S.got.until); }
+// 요청·안내 글·기간·화면 목록이 다 올 때까지 그리지 않는다: 칸이 하나씩 끼어드는 단계 로딩을 없앰(2026-11-21). 4초 넘게 안 오면 있는 것부터 그린다. 기간을 모르는 동안은 그리지 않는다(끝난 페이지에 새 요청 칸이 잠깐 나오지 않게). 끝난 페이지는 요청 목록까지 기다린다(처리한 수가 안내에 나중에 끼어들지 않게)
+function ready() { return (S.live && (DEMO || (S.got.note && S.got.until && S.got.screens))) || (S.slow && S.got.until && (S.live || !closed())); }
 function render() {
   if (!ready()) { $app.innerHTML = LOADING; return; }
   var act = document.activeElement, focusId = act && act.tagName === 'TEXTAREA' ? act.id : '', sel = focusId ? [act.selectionStart, act.selectionEnd] : null;
@@ -475,7 +479,7 @@ function render() {
   h += '<button data-act="filter" data-v="all" class="' + (flt === 'all' ? 'on' : '') + '">전체</button></span></div>';
   h += '</div></header><div class="wrap">';
 
-  if (end) h += endCard(c.new + c.doing, S.live && !all.length);
+  if (end) h += endCard(c.new + c.doing, all.length);
   else {
     // 맨 위 한마디는 접어 둔다(2026-11-20 저자 '길게 넣으니 계속 내려야 함'). 첫 줄만 보이고 누르면 펼침. 펼친 상태는 다시 그려도 유지
     if (S.note) h += '<details class="note" id="note-d"' + (S.noteOpen ? ' open' : '') + '><summary><span class="nh">알려 드립니다</span><span class="nprev">' + esc(mdPlain(S.note.split('\n').filter(function (x) { return x.trim(); })[0])) + '</span><span class="nmore">' + (S.noteOpen ? '접기' : '펼치기') + '</span></summary>' + md(S.note) + '</details>';
@@ -510,10 +514,14 @@ function render() {
   if (t) { t.focus({ preventScroll: true }); try { t.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
 }
 
-// 기간이 끝나면 맨 위 한마디, 요청 안내, 새 요청 칸 대신 이것만 나온다. left: 아직 처리 안 된 요청 수, none: 받은 요청이 하나도 없음
-function endCard(left, none) {
-  return '<div class="card end" id="rq-end"><h2>이용해 주셔서 감사합니다</h2><p>무료 수정 기간 30일이 다 되었습니다.</p>' +
-    '<p>새 요청은 여기까지 받겠습니다.' + (none ? '' : ' 남겨 주신 요청과 답글은 아래에서 계속 보실 수 있습니다.') + (left ? ' 기간 안에 남겨 주신 요청까지 꼭 처리하겠습니다.' : '') + '</p></div>';
+// 기간이 끝나면 맨 위 한마디, 요청 안내, 새 요청 칸 대신 이것만 나온다(2026-12-22 저자가 고른 글). left: 아직 처리 안 된 요청 수, n: 받은 요청 수
+// 첫 문단은 다 처리했을 때의 글과 남았을 때의 글을 한 자리에 겹쳐 두고 하나만 보인다: 관리에서 '끝'을 눌러 글이 바뀌어도 높이가 같아 아래가 밀리지 않는다
+function endCard(left, n) {
+  var say = function (x) { return '<span class="say">' + x + '</span> '; }, one = function (x, on) { return '<span' + (on ? '' : ' class="off" aria-hidden="true"') + '>' + x + '</span>'; };
+  var over = say('무료 수정 기간 30일이 다 되었습니다.');
+  return '<div class="card end" id="rq-end"><h2>이용해 주셔서 감사합니다</h2><p class="swap">' +
+    (n ? one(say('남겨 주신 요청 ' + n + '건을 모두 처리해 드렸고,') + over, !left) + one(over + say('남겨 주신 요청까지 꼭 처리하겠습니다.'), left) : one(over, true)) + '</p>' +
+    '<p>' + say('더 고치고 싶은 곳은 카톡으로 알려 주시면 됩니다.') + say('내용을 보고 비용과 일정을 먼저 말씀드리겠습니다.') + '</p></div>';
 }
 
 function screenList(s) { return String(s == null ? S.screens : s).split(',').map(function (x) { return x.trim().slice(0, 30); }).filter(Boolean).slice(0, 12); }
