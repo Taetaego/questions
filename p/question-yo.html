@@ -114,6 +114,10 @@
   .warn { background: var(--edit-bg); color: var(--edit); border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-top: 8px; }
   .warn .ans { background: #fff; color: var(--ink); }
   .warn .att { margin-bottom: 8px; }
+  /* 물음 상자에서 내가 뺀 첨부. 사진 위에 얹어서 표시가 붙어도 자리가 밀리지 않는다 */
+  .att-out { position: absolute; left: 4px; bottom: 4px; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.72); color: #fff; font-size: 12px; font-weight: 700; line-height: 16px; pointer-events: none; }
+  .att-file .att-out { left: 6px; bottom: auto; top: 50%; margin-top: -10px; padding: 2px 4px; }
+  .warn .has-out .att-open, .warn .has-out .ext { opacity: .45; }
   .msg { font-size: 13px; color: var(--sub); margin-top: 6px; min-height: 20px; }
   .msg.bad { color: var(--red); }
   .swap { display: grid; }   /* 번갈아 나오는 글을 한 자리에 겹쳐 두고 하나만 보인다 */
@@ -224,7 +228,7 @@ var SAY = {
   late: '저장이 오래 걸리고 있어요. 인터넷 연결을 확인해 주세요',
   kept: '. 쓰신 글은 그대로 있어요'
 };
-var S = { hours: '', sheetHours: [], admin: false, qe: {}, qerr: {}, fromFb: false, sheetNotice: '', name: '', qs: null, notice: [], answers: {}, filter: 'all', open: {}, drafts: {}, dfiles: {}, bfiles: {}, bwas: {}, bases: {}, quiet: {}, conflict: {}, lead: {}, asked: 0, busy: {}, err: {}, live: false };
+var S = { hours: '', sheetHours: [], admin: false, qe: {}, qerr: {}, fromFb: false, sheetNotice: '', name: '', qs: null, notice: [], answers: {}, filter: 'all', open: {}, drafts: {}, dfiles: {}, bfiles: {}, bwas: {}, bases: {}, dgone: {}, quiet: {}, conflict: {}, lead: {}, asked: 0, busy: {}, err: {}, live: false };
 var $app = document.getElementById('app'), $pick = document.getElementById('pick'), $viewer = document.getElementById('viewer'), $sheet = document.getElementById('sheet');
 var fb = null; // { db, ref, set, remove, onValue, runTransaction, onDisconnect }
 
@@ -322,7 +326,7 @@ function openBox(id, again) {
   S.open[id] = true; S.drafts[id] = k ? moved ? mineOnly(k.text, k.lead) : k.text : now; S.bases[id] = moved ? k.was : now; delete S.conflict[id]; delete S.lead[id];
   if (k && k.lead && !moved) S.lead[id] = { text: k.lead, had: Object.keys(a.files || {}) };
   if (moved && S.live) S.conflict[id] = { answer: now, by: a.by, files: a.files, old: true };
-  S.dfiles[id] = fileList(a.files); S.bfiles[id] = Object.keys(a.files || {}); S.bwas[id] = hasAns(a); delete S.err[id];
+  S.dfiles[id] = fileList(a.files); S.bfiles[id] = Object.keys(a.files || {}); S.bwas[id] = hasAns(a); S.dgone[id] = []; delete S.err[id];
   if (again) S.quiet[id] = true; else { delete S.quiet[id]; claim(id); }
 }
 // 덧붙인 글에서 앞에 이어 붙인 다른 분의 글을 떼고 내가 쓴 글만 남긴다
@@ -390,14 +394,15 @@ async function addFiles(qid, list) {
 }
 function ext(m) { var x = /\.([a-z0-9]{1,5})$/i.exec(m.name || ''); return x ? x[1] : (m.type.split('/')[1] || '파일').slice(0, 5); }
 function isImg(m) { return /^image\//.test(m.type) && m.t; }
-// files: [{id, meta}] · owner: 질문 id · draft면 빼기(✕) 단추
-function attHtml(files, owner, draft) {
+// files: [{id, meta}] · owner: 질문 id · draft면 빼기(✕) 단추 · out: 내가 뺀 첨부 id들('내가 뺌' 표시)
+function attHtml(files, owner, draft, out) {
   var imgs = '', docs = '';
   files.forEach(function (f) {
-    var m = f.meta, x = draft ? '<button class="att-x" data-act="unattach" data-id="' + owner + '" data-f="' + f.id + '" aria-label="빼기">✕</button>' : '';
+    var m = f.meta, x = draft ? '<button class="att-x" data-act="unattach" data-id="' + owner + '" data-f="' + f.id + '" aria-label="빼기">✕</button>' : '', cut = out && out.indexOf(f.id) >= 0;
+    if (cut) x = '<span class="att-out">내가 뺌</span>';
     var key = ' data-f="' + f.id + '" data-id="' + owner + '" data-d="' + (draft ? 1 : 0) + '"';
-    if (isImg(m)) imgs += '<span class="att-img"><button class="att-open" data-act="view"' + key + ' aria-label="크게 보기"><img src="' + m.t + '" alt=""></button>' + x + '</span>';
-    else docs += '<span class="att-file"><span class="ext">' + esc(ext(m)) + '</span><button class="att-name" data-act="view"' + key + '>' + esc(m.name) + '<span class="sz">' + kb(m.size) + ' · 눌러서 열기</span></button>' + x + '</span>';
+    if (isImg(m)) imgs += '<span class="att-img' + (cut ? ' has-out' : '') + '"><button class="att-open" data-act="view"' + key + ' aria-label="크게 보기"><img src="' + m.t + '" alt=""></button>' + x + '</span>';
+    else docs += '<span class="att-file' + (cut ? ' has-out' : '') + '"><span class="ext">' + esc(ext(m)) + '</span><button class="att-name" data-act="view"' + key + '>' + esc(m.name) + '<span class="sz">' + kb(m.size) + ' · 눌러서 열기</span></button>' + x + '</span>';
   });
   return '<div class="att">' + imgs + docs + '</div>';
 }
@@ -626,7 +631,7 @@ function card(q) {
     if (other) h += '<div class="warn">' + esc(shown(ed.name)) + '님도 지금 이 질문을 쓰고 있어요. 겹치지 않게 말을 맞춰 주세요.</div>';
     var c = S.conflict[q.id], bz = S.busy[q.id];
     if (c) {
-      h += '<div class="warn">' + (c.old ? '' : '방금 ') + (c.by ? '<b>' + esc(c.by) + '</b>님이 ' : '<b>다른 분</b>이 ') + (c.only && !c.first ? '첨부를 바꿨어요.' : c.answer || c.files ? '먼저 답을 저장했어요.' : '답을 지웠어요.') + (c.answer && !c.only ? '<div class="ans">' + esc(c.answer) + '</div>' : ' ') + attHtml(fileList(c.files), q.id, false) + '어떻게 할까요?</div>';
+      h += '<div class="warn">' + (c.old ? '' : '방금 ') + (c.by ? '<b>' + esc(c.by) + '</b>님이 ' : '<b>다른 분</b>이 ') + (c.only && !c.first ? '첨부를 바꿨어요.' : c.answer || c.files ? '먼저 답을 저장했어요.' : '답을 지웠어요.') + (c.answer && !c.only ? '<div class="ans">' + esc(c.answer) + '</div>' : ' ') + attHtml(fileList(c.files), q.id, false, S.dgone[q.id]) + '어떻게 할까요?</div>';
       h += '<div class="row"><button class="btn main" data-act="append" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>' + (c.only ? '바뀐 첨부와 함께 저장하기' : '그 답 밑에 내 답 덧붙이기') + '</button>';
       h += '<button class="btn red" data-act="force" data-id="' + q.id + '"' + (c.old ? '' : ' data-ask="' + c.n + '"') + (bz ? ' disabled' : '') + '>내 답으로 덮어쓰기</button>';
       h += '<button class="btn" data-act="close" data-id="' + q.id + '">내 답 버리기</button></div>';
@@ -792,7 +797,7 @@ $app.addEventListener('click', function (e) {
   } else if (act === 'attach') {
     pickFor = id; $pick.click();
   } else if (act === 'unattach') {
-    S.dfiles[id] = (S.dfiles[id] || []).filter(function (f) { return f.id !== b.dataset.f; }); delete S.err[id]; render();
+    S.dfiles[id] = (S.dfiles[id] || []).filter(function (f) { return f.id !== b.dataset.f; }); (S.dgone[id] = S.dgone[id] || []).push(b.dataset.f); delete S.err[id]; render();
   } else if (act === 'view') {
     view(id, b.dataset.f, b.dataset.d === '1');
   } else if (act === 'open') {
@@ -812,14 +817,15 @@ $app.addEventListener('click', function (e) {
   } else if (act === 'dflt') {
     var q0 = S.qs.filter(function (x) { return x.id === id; })[0], dv = q0 && defaultOf(q0);
     if (!dv || hasAns(ans(id))) return;
-    S.open[id] = true; S.drafts[id] = '적어 둔 대로: ' + dv; S.bases[id] = ''; S.dfiles[id] = []; S.bfiles[id] = []; S.bwas[id] = false; delete S.lead[id];
+    S.open[id] = true; S.drafts[id] = '적어 둔 대로: ' + dv; S.bases[id] = ''; S.dfiles[id] = []; S.bfiles[id] = []; S.bwas[id] = false; S.dgone[id] = []; delete S.lead[id];
     save(id);
   } else if (act === 'append') {
     var c = S.conflict[id];
     var lead = c.only ? '' : (c.answer ? c.answer + '\n\n' : '') + '(' + me() + ') ';
     S.lead[id] = { text: lead, had: (S.dfiles[id] || []).map(function (f) { return f.id; }), only: c.only };
     S.drafts[id] = lead + (S.drafts[id] || '');
-    S.dfiles[id] = fileList(c.files).concat((S.dfiles[id] || []).filter(function (f) { return !(c.files && c.files[f.id]); }));
+    // 내가 ✕로 뺀 첨부(S.dgone)는 물음 상자에 보여도 다시 넣지 않는다(2026-12-23 저자 '뺀 사진은 다시 안 들어가게 고쳐')
+    S.dfiles[id] = fileList(c.files).filter(function (f) { return (S.dgone[id] || []).indexOf(f.id) < 0; }).concat((S.dfiles[id] || []).filter(function (f) { return !(c.files && c.files[f.id]); }));
     S.bfiles[id] = Object.keys(c.files || {});
     S.bases[id] = c.answer; delete S.conflict[id];
     save(id);

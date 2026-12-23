@@ -94,6 +94,10 @@
   .ans { background: var(--tint); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; margin: 8px 0; }
   .warn .ans { background: #fff; color: var(--ink); }
   .warn .att { margin-bottom: 8px; }
+  /* 물음 상자에서 내가 뺀 첨부. 사진 위에 얹어서 표시가 붙어도 자리가 밀리지 않는다 */
+  .att-out { position: absolute; left: 4px; bottom: 4px; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.72); color: #fff; font-size: 12px; font-weight: 700; line-height: 16px; pointer-events: none; }
+  .att-file .att-out { left: 6px; bottom: auto; top: 50%; margin-top: -10px; padding: 2px 4px; }
+  .warn .has-out .att-open, .warn .has-out .ext { opacity: .45; }
   .row + textarea { margin-top: 8px; }   /* 빨간 '내 글로 덮어쓰기' 단추가 글 칸에 붙지 않게 */
   .msg { font-size: 13px; color: var(--sub); margin-top: 6px; min-height: 20px; }
   .msg.bad { color: var(--red); }
@@ -363,14 +367,15 @@ async function addFiles(list, target) {
 // ---------- 첨부 보이기 ----------
 function ext(m) { var x = /\.([a-z0-9]{1,5})$/i.exec(m.name || ''); return x ? x[1] : (m.type.split('/')[1] || '파일').slice(0, 5); }
 function isImg(m) { return /^image\//.test(m.type) && m.t; }
-// files: [{id, meta}] · draft면 지우기(✕) 단추
-function attHtml(files, owner, draft) {
+// files: [{id, meta}] · draft면 지우기(✕) 단추 · out: 내가 뺀 첨부 id들('내가 뺌' 표시)
+function attHtml(files, owner, draft, out) {
   var imgs = '', docs = '';
   files.forEach(function (f) {
-    var m = f.meta, x = draft ? '<button class="att-x" data-act="unattach" data-o="' + owner + '" data-f="' + f.id + '" aria-label="빼기">✕</button>' : '';
+    var m = f.meta, x = draft ? '<button class="att-x" data-act="unattach" data-o="' + owner + '" data-f="' + f.id + '" aria-label="빼기">✕</button>' : '', cut = out && out.indexOf(f.id) >= 0;
+    if (cut) x = '<span class="att-out">내가 뺌</span>';
     var key = ' data-f="' + f.id + '" data-o="' + owner + '"';
-    if (isImg(m)) imgs += '<span class="att-img"><button class="att-open" data-act="view"' + key + ' aria-label="크게 보기"><img src="' + m.t + '" alt=""></button>' + x + '</span>';
-    else docs += '<span class="att-file"><span class="ext">' + esc(ext(m)) + '</span><button class="att-name" data-act="view"' + key + '>' + esc(m.name) + '<span class="sz">' + kb(m.size) + ' · 눌러서 열기</span></button>' + x + '</span>';
+    if (isImg(m)) imgs += '<span class="att-img' + (cut ? ' has-out' : '') + '"><button class="att-open" data-act="view"' + key + ' aria-label="크게 보기"><img src="' + m.t + '" alt=""></button>' + x + '</span>';
+    else docs += '<span class="att-file' + (cut ? ' has-out' : '') + '"><span class="ext">' + esc(ext(m)) + '</span><button class="att-name" data-act="view"' + key + '>' + esc(m.name) + '<span class="sz">' + kb(m.size) + ' · 눌러서 열기</span></button>' + x + '</span>';
   });
   return '<div class="att">' + imgs + docs + '</div>';
 }
@@ -637,7 +642,7 @@ function edOpen(id, again) {
   var r = S.reqs[id] || {}, now = r.text || '', k = keptText('ed-' + id, now); if (again && !k) return;
   var moved = k && k.was !== now, had = Object.keys(r.files || {});
   // base와 had: 지금 저장되어 있고 화면에도 보이는 글과 첨부. 저장할 때 그대로인지 본다. from: 고치기 시작할 때의 글
-  S.ed[id] = { base: now, had: had, from: k ? k.was : now, ask: null, lead: k && k.lead && !moved ? { text: k.lead, had: had } : null,
+  S.ed[id] = { base: now, had: had, gone: [], from: k ? k.was : now, ask: null, lead: k && k.lead && !moved ? { text: k.lead, had: had } : null,
     text: k ? moved ? mineOnly(k.text, k.lead) : k.text : now, was: k ? k.was : now, old: k && k.was !== now ? now : '', files: Object.keys(r.files || {}).map(function (f) { return { id: f, meta: r.files[f] }; }), err: '', busy: '' };
 }
 function rpOpen(id, again) {
@@ -667,7 +672,8 @@ function edPick(id, more) {
     if (a.only) e.lead.only = true;
     else if (e.text.trim() === e.from.trim()) { e.lead.mine = e.text; e.text = a.text; }   // 고친 말이 없으면(사진만 넣음) 옛 글을 덧붙이지 않는다
     else { e.lead.text = a.text ? a.text + '\n\n' : ''; e.text = e.lead.text + e.text; }
-    e.files = Object.keys(a.files).map(function (k) { return { id: k, meta: a.files[k] }; }).concat(e.files.filter(function (f) { return !a.files[f.id]; }));
+    // 내가 ✕로 뺀 첨부(e.gone)는 물음 상자에 보여도 다시 넣지 않는다(2026-12-23 저자 '뺀 사진은 다시 안 들어가게 고쳐')
+    e.files = Object.keys(a.files).filter(function (k) { return e.gone.indexOf(k) < 0; }).map(function (k) { return { id: k, meta: a.files[k] }; }).concat(e.files.filter(function (f) { return !a.files[f.id]; }));
     e.ask = null; e.was = a.text;   // 덮어쓰기는 e.was를 그대로 둔다. 저장이 끝나기 전에 닫았다가 다시 열면 바뀐 글이 또 보이게
   }
   e.base = a.text; e.had = Object.keys(a.files); edKeep(id, e);
@@ -677,7 +683,7 @@ function mayEdit(id) { return S.admin || (S.mine.indexOf(id) >= 0 && !closed());
 
 function askHtml(id, e) {
   var a = e.ask, off = e.busy ? ' disabled' : '', files = Object.keys(a.files).map(function (k) { return { id: k, meta: a.files[k] }; });
-  return '<div class="warn">방금 다른 기기에서 이 요청' + (a.only ? '의 첨부를 먼저 바꿨어요.' : '을 먼저 고쳤어요.') + (a.text && !a.only ? '<div class="ans">' + esc(a.text) + '</div>' : ' ') + attHtml(files, id, false) + '어떻게 할까요?</div>' +
+  return '<div class="warn">방금 다른 기기에서 이 요청' + (a.only ? '의 첨부를 먼저 바꿨어요.' : '을 먼저 고쳤어요.') + (a.text && !a.only ? '<div class="ans">' + esc(a.text) + '</div>' : ' ') + attHtml(files, id, false, e.gone) + '어떻게 할까요?</div>' +
     '<div class="row"><button class="btn main" data-act="eappend" data-id="' + id + '"' + off + '>' + (a.only ? '바뀐 첨부와 함께 저장하기' : '그 글 밑에 내 글 덧붙이기') + '</button>' +
     '<button class="btn red" data-act="eforce" data-ask="' + a.n + '" data-id="' + id + '"' + off + '>내 글로 덮어쓰기</button>' +
     '<button class="btn" data-act="eclose" data-id="' + id + '">내 글 버리기</button></div>';
@@ -839,7 +845,7 @@ $app.addEventListener('click', function (e) {
     pickFor = id || null; $pick.click();
   } else if (act === 'unattach') {
     var o = b.dataset.o, keep = function (f) { return f.id !== b.dataset.f; };
-    if (/^ed:/.test(o)) { var ee = S.ed[o.slice(3)]; if (ee) { ee.files = ee.files.filter(keep); ee.err = ''; } }
+    if (/^ed:/.test(o)) { var ee = S.ed[o.slice(3)]; if (ee) { ee.files = ee.files.filter(keep); ee.gone.push(b.dataset.f); ee.err = ''; } }
     else { S.files = S.files.filter(keep); S.err = ''; }
     render();
   } else if (act === 'eopen') {
