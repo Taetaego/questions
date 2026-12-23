@@ -113,6 +113,7 @@
   .btn.save { min-width: 6.5em; }
   .warn { background: var(--edit-bg); color: var(--edit); border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-top: 8px; }
   .warn .ans { background: #fff; color: var(--ink); }
+  .warn .att { margin-bottom: 8px; }
   .msg { font-size: 13px; color: var(--sub); margin-top: 6px; min-height: 20px; }
   .msg.bad { color: var(--red); }
   .swap { display: grid; }   /* 번갈아 나오는 글을 한 자리에 겹쳐 두고 하나만 보인다 */
@@ -223,7 +224,7 @@ var SAY = {
   late: '저장이 오래 걸리고 있어요. 인터넷 연결을 확인해 주세요',
   kept: '. 쓰신 글은 그대로 있어요'
 };
-var S = { hours: '', sheetHours: [], admin: false, qe: {}, qerr: {}, fromFb: false, sheetNotice: '', name: '', qs: null, notice: [], answers: {}, filter: 'all', open: {}, drafts: {}, dfiles: {}, bfiles: {}, bwas: {}, bases: {}, quiet: {}, conflict: {}, busy: {}, err: {}, live: false };
+var S = { hours: '', sheetHours: [], admin: false, qe: {}, qerr: {}, fromFb: false, sheetNotice: '', name: '', qs: null, notice: [], answers: {}, filter: 'all', open: {}, drafts: {}, dfiles: {}, bfiles: {}, bwas: {}, bases: {}, quiet: {}, conflict: {}, lead: {}, asked: 0, busy: {}, err: {}, live: false };
 var $app = document.getElementById('app'), $pick = document.getElementById('pick'), $viewer = document.getElementById('viewer'), $sheet = document.getElementById('sheet');
 var fb = null; // { db, ref, set, remove, onValue, runTransaction, onDisconnect }
 
@@ -297,14 +298,16 @@ function late(p) {
 function sayLate(x) { document.getElementById('late').innerHTML = x && '<div class="toast"><span>' + esc(x).replace(/\. /g, '.</span> <span>') + '</span></div>'; }
 function ans(id) { return S.answers[id] || {}; }
 function fileList(map) { return Object.keys(map || {}).map(function (k) { return { id: k, meta: map[k] }; }); }
+// 저장된 첨부(map)가 내가 본 첨부(ids) 그대로인지
+function sameFiles(map, ids) { var now = Object.keys(map || {}); return now.length === ids.length && now.every(function (k) { return ids.indexOf(k) >= 0; }); }
 function hasAns(a) { return !!(a && (a.answer || (a.files && Object.keys(a.files).length))); }
 // 쓰다가 페이지를 닫아도 글이 남게 이 기기에 보관했다가, 다시 열면 쓰던 칸을 열어 이어 쓰게 한다(2026-12-23 저자 '어 셋 다 보관했다가 이어 쓰게 하는 걸로 고고'). 보관하는 자리는 이 주소의 모든 페이지가 함께 써서, 페이지와 질문마다 따로 둔다
 // was: 쓰기 시작할 때 저장되어 있던 답. 닫아 둔 사이에 다른 분이 바꿨는지 안다. 사진과 파일은 보관하지 않는다
 function keepAt(id) { return 'qp_keep/' + PAGE + '/' + id; }
 function dropText(id) { store(keepAt(id), null); }
 function keepText(id) {
-  var text = S.drafts[id] || '', was = S.bases[id] || '';
-  store(keepAt(id), text.trim() && text !== was ? JSON.stringify({ text: text, was: was }) : null);
+  var text = S.drafts[id] || '', L = S.lead[id], was = L && L.was != null ? L.was : S.bases[id] || '';   // L.was: 덮어쓰기를 골랐지만 저장이 끝나기 전에 닫으면, 다시 열 때 또 묻게 처음에 본 답을 둔다
+  store(keepAt(id), text.trim() && text !== was ? JSON.stringify({ text: text, was: was, lead: L && L.text || undefined }) : null);   // lead: 덧붙이면서 내 글 앞에 이어 붙인 다른 분의 글
 }
 function keptText(id, now) {
   var k = null; try { k = JSON.parse(load(keepAt(id))); } catch (e) {}
@@ -316,10 +319,24 @@ function keptText(id, now) {
 function openBox(id, again) {
   var a = ans(id), now = a.answer || '', k = keptText(id, now), moved = k && k.was !== now;
   if (again && !k) return;
-  S.open[id] = true; S.drafts[id] = k ? k.text : now; S.bases[id] = moved ? k.was : now; delete S.conflict[id];
+  S.open[id] = true; S.drafts[id] = k ? moved ? mineOnly(k.text, k.lead) : k.text : now; S.bases[id] = moved ? k.was : now; delete S.conflict[id]; delete S.lead[id];
+  if (k && k.lead && !moved) S.lead[id] = { text: k.lead, had: Object.keys(a.files || {}) };
   if (moved && S.live) S.conflict[id] = { answer: now, by: a.by, files: a.files, old: true };
   S.dfiles[id] = fileList(a.files); S.bfiles[id] = Object.keys(a.files || {}); S.bwas[id] = hasAns(a); delete S.err[id];
   if (again) S.quiet[id] = true; else { delete S.quiet[id]; claim(id); }
+}
+// 덧붙인 글에서 앞에 이어 붙인 다른 분의 글을 떼고 내가 쓴 글만 남긴다
+function mineOnly(text, lead) { return lead && text.indexOf(lead) === 0 ? text.slice(lead.length) : text; }
+// 저장하려는데 다른 분이 그사이 글이나 첨부를 바꿔 놓은 때 '어떻게 할까요?'를 띄운다(2026-12-23 저자 '1a'). c: 지금 저장되어 있는 답
+// S.lead: 앞서 덧붙이기나 덮어쓰기를 골라 저장하던 것(text 내 글 앞에 이어 붙인 글, had 그때 내 답에 있던 첨부). 또 겹치면 떼어 내야 그분의 옛 글이 내 글로 남지 않는다
+function ask(id, c) {
+  var L = S.lead[id], base = S.bases[id] || '', had = S.bfiles[id] || [];
+  if (!S.open[id] || (c.answer === base && sameFiles(c.files, had))) return;   // 저장하는 동안 취소했거나, 다시 열어 이미 본 답
+  if (L) S.drafts[id] = mineOnly(S.drafts[id] || '', L.text);
+  // 다른 분이 뺀 첨부는 원본이 이미 지워져서 내 답에서도 뺀다. f.d: 내가 새로 넣은 것
+  S.dfiles[id] = (S.dfiles[id] || []).filter(function (f) { return f.d || (c.files && c.files[f.id] && (!L || L.had.indexOf(f.id) >= 0)); });
+  c.only = c.answer === base && (!L || !!L.only); c.first = !base && !had.length; c.n = ++S.asked;   // only: 글은 그대로이고 첨부만 바뀜
+  S.conflict[id] = c; delete S.lead[id]; keepText(id);
 }
 function editingOf(id) {
   var e = ans(id).editing;
@@ -468,21 +485,21 @@ function release(id) {
   fb.onDisconnect(fb.ref(id + '/editing')).cancel();
 }
 
-// base: 쓰기 시작할 때 본 답. 그사이 다른 사람이 바꿨으면 force 없이는 저장하지 않는다.
+// base: 쓰기 시작할 때 본 답. 그때 본 첨부는 S.bfiles. 그사이 다른 사람이 글이나 첨부를 바꿨으면 저장하지 않고 물어본다.
 // 새로 넣은 첨부는 원본(blobs)을 먼저 올리고, 답에는 이름·크기·작은 사진만 적는다. 뺀 첨부의 원본은 저장된 뒤 지운다.
-async function saveAnswer(id, text, base, force) {
-  var draft = S.dfiles[id] || [], files = null;
+async function saveAnswer(id, text, base) {
+  var draft = S.dfiles[id] || [], had = S.bfiles[id] || [], files = null;
   for (var i = 0; i < draft.length; i++) {
     var f = draft[i];
     if (f.d && !f.up) { if (DEMO) demo.blobs[f.id] = f.d; else await fb.putBlob(f.id, f.d); f.up = true; }
     (files = files || {})[f.id] = f.meta;
   }
-  var gone = (S.bfiles[id] || []).filter(function (k) { return !files || !files[k]; });
-  if (DEMO) return demo.save(id, text, base, force, files);
+  var gone = had.filter(function (k) { return !files || !files[k]; });
+  if (DEMO) return demo.save(id, text, base, files, had);
   var seen = null;
   return fb.runTransaction(fb.ref(id), function (cur) {
     var curText = cur && cur.answer ? cur.answer : '';
-    if (!force && curText !== (base || '')) { seen = cur; return; } // 그만둠
+    if (curText !== (base || '') || !sameFiles(cur && cur.files, had)) { seen = cur; return; } // 그만둠
     if (!text && !files) return null;
     var v = { by: me(), at: Date.now() };
     if (text) v.answer = text;
@@ -505,8 +522,8 @@ function drawAround(h) {
   next.innerHTML = h;
   var twin = next.querySelector(box.id ? '[id="' + box.id + '"]' : 'textarea[data-id="' + box.dataset.id + '"]'); if (!twin) return false;
   // 저장한 답이 다른 분의 답과 겹쳐 '어떻게 할까요?'가 새로 뜰 때는 붙잡지 않는다. 붙잡으면 골라야 할 그 상자가 맨 위 줄 뒤로 올라가서 저장이 안 된 줄 모른다
-  var asks = '[data-act="force"]:not([data-old])';   // data-old: 닫아 둔 사이에 겹친 것. 방금 저장을 눌러 겹친 것이 아니라서 붙잡아도 된다
-  if (next.querySelectorAll(asks).length > $app.querySelectorAll(asks).length) return false;
+  var asks = '[data-ask]';   // 물을 때마다 번호가 다르다. 번호가 없는 것: 닫아 둔 사이에 겹친 것. 방금 저장을 눌러 겹친 것이 아니라서 붙잡아도 된다
+  if (Array.prototype.some.call(next.querySelectorAll(asks), function (b) { return !$app.querySelector('[data-ask="' + b.dataset.ask + '"]'); })) return false;
   var warn = function () { var p = box.previousElementSibling; return p && p.className === 'warn' ? p : null; };
   var was = box.getBoundingClientRect().top, had = warn();
   for (var a = box, b = twin; a !== $app; a = a.parentNode, b = b.parentNode) {
@@ -609,9 +626,9 @@ function card(q) {
     if (other) h += '<div class="warn">' + esc(shown(ed.name)) + '님도 지금 이 질문을 쓰고 있어요. 겹치지 않게 말을 맞춰 주세요.</div>';
     var c = S.conflict[q.id], bz = S.busy[q.id];
     if (c) {
-      h += '<div class="warn">' + (c.old ? '' : '방금 ') + (c.by ? '<b>' + esc(c.by) + '</b>님이 ' : '<b>다른 분</b>이 ') + (c.answer || c.files ? '먼저 답을 저장했어요.' : '답을 지웠어요.') + (c.answer ? '<div class="ans">' + esc(c.answer) + '</div>' : ' ') + '어떻게 할까요?</div>';
-      h += '<div class="row"><button class="btn main" data-act="append" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>그 답 밑에 내 답 덧붙이기</button>';
-      h += '<button class="btn red" data-act="force" data-id="' + q.id + '"' + (c.old ? ' data-old' : '') + (bz ? ' disabled' : '') + '>내 답으로 덮어쓰기</button>';
+      h += '<div class="warn">' + (c.old ? '' : '방금 ') + (c.by ? '<b>' + esc(c.by) + '</b>님이 ' : '<b>다른 분</b>이 ') + (c.only && !c.first ? '첨부를 바꿨어요.' : c.answer || c.files ? '먼저 답을 저장했어요.' : '답을 지웠어요.') + (c.answer && !c.only ? '<div class="ans">' + esc(c.answer) + '</div>' : ' ') + attHtml(fileList(c.files), q.id, false) + '어떻게 할까요?</div>';
+      h += '<div class="row"><button class="btn main" data-act="append" data-id="' + q.id + '"' + (bz ? ' disabled' : '') + '>' + (c.only ? '바뀐 첨부와 함께 저장하기' : '그 답 밑에 내 답 덧붙이기') + '</button>';
+      h += '<button class="btn red" data-act="force" data-id="' + q.id + '"' + (c.old ? '' : ' data-ask="' + c.n + '"') + (bz ? ' disabled' : '') + '>내 답으로 덮어쓰기</button>';
       h += '<button class="btn" data-act="close" data-id="' + q.id + '">내 답 버리기</button></div>';
     }
     // 저장을 누른 뒤에 이어 쓴 글은 저장되지 않고 칸이 닫힐 때 사라져서, 저장하는 동안 글 칸을 잠근다(2026-12-23 저자 '저장하는 동안 칸 잠그는 걸로 고고'). 사진을 준비하는 동안은 계속 쓸 수 있다
@@ -782,33 +799,41 @@ $app.addEventListener('click', function (e) {
     openBox(id); render();
     var t = $app.querySelector('textarea[data-id="' + id + '"]'); if (t) t.focus();
   } else if (act === 'close') {
-    delete S.open[id]; delete S.drafts[id]; delete S.quiet[id]; delete S.conflict[id]; delete S.dfiles[id]; delete S.err[id]; dropText(id);
+    delete S.open[id]; delete S.drafts[id]; delete S.quiet[id]; delete S.conflict[id]; delete S.lead[id]; delete S.dfiles[id]; delete S.err[id]; dropText(id);
     release(id); render();
-  } else if (act === 'save' || act === 'force') {
-    save(id, act === 'force');
+  } else if (act === 'save') {
+    save(id);
+  } else if (act === 'force') {
+    // 지금 보고 있는 답까지만 덮어쓴다. 그 뒤에 또 바뀌었으면 save가 다시 물어본다
+    var o = S.conflict[id];
+    S.lead[id] = { text: '', had: (S.dfiles[id] || []).map(function (f) { return f.id; }), was: S.lead[id] ? S.lead[id].was : S.bases[id] };
+    S.bases[id] = o.answer; S.bfiles[id] = Object.keys(o.files || {});
+    save(id);
   } else if (act === 'dflt') {
     var q0 = S.qs.filter(function (x) { return x.id === id; })[0], dv = q0 && defaultOf(q0);
     if (!dv || hasAns(ans(id))) return;
-    S.open[id] = true; S.drafts[id] = '적어 둔 대로: ' + dv; S.bases[id] = ''; S.dfiles[id] = []; S.bfiles[id] = []; S.bwas[id] = false;
-    save(id, false);
+    S.open[id] = true; S.drafts[id] = '적어 둔 대로: ' + dv; S.bases[id] = ''; S.dfiles[id] = []; S.bfiles[id] = []; S.bwas[id] = false; delete S.lead[id];
+    save(id);
   } else if (act === 'append') {
     var c = S.conflict[id];
-    S.drafts[id] = (c.answer ? c.answer + '\n\n' : '') + '(' + me() + ') ' + (S.drafts[id] || '');
+    var lead = c.only ? '' : (c.answer ? c.answer + '\n\n' : '') + '(' + me() + ') ';
+    S.lead[id] = { text: lead, had: (S.dfiles[id] || []).map(function (f) { return f.id; }), only: c.only };
+    S.drafts[id] = lead + (S.drafts[id] || '');
     S.dfiles[id] = fileList(c.files).concat((S.dfiles[id] || []).filter(function (f) { return !(c.files && c.files[f.id]); }));
     S.bfiles[id] = Object.keys(c.files || {});
     S.bases[id] = c.answer; delete S.conflict[id];
-    save(id, false);
+    save(id);
   }
 });
 
 // 휴대폰 알림은 여기서 보내지 않는다. 고른 시간에만 저장소 .github/request_digest.py가 모아 보낸다(2026-11-25 저자 '내가 선택한 시간에만').
-function save(id, force) {
+function save(id) {
   keepText(id); S.busy[id] = true; render();
   var text = (S.drafts[id] || '').trim(), base = S.bases[id], after = !!(text || (S.dfiles[id] || []).length);
-  saveAnswer(id, text, base, force).then(function (d) {
+  saveAnswer(id, text, base).then(function (d) {
     S.busy[id] = false;
-    if (d.ok) { dropText(id); delete S.open[id]; delete S.drafts[id]; delete S.conflict[id]; delete S.dfiles[id]; toast('저장했어요'); render(); return; }
-    S.conflict[id] = { answer: d.answer, by: d.by, files: d.files }; render();
+    if (d.ok) { dropText(id); delete S.open[id]; delete S.drafts[id]; delete S.conflict[id]; delete S.lead[id]; delete S.dfiles[id]; toast('저장했어요'); render(); return; }
+    ask(id, { answer: d.answer, by: d.by, files: d.files }); render();
   }).catch(function (err) { console.error(err); S.busy[id] = false; toast('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요'); render(); });
 }
 
@@ -827,10 +852,10 @@ function demoConnect() {
     db: db, blobs: {}, qset: null,
     claim: function (id, v) { db[id] = db[id] || {}; db[id].editing = v; push(); },
     release: function (id, n) { if (db[id] && db[id].editing && db[id].editing.name === n) delete db[id].editing; push(); },
-    save: function (id, text, base, force, files) {
+    save: function (id, text, base, files, had) {
       return new Promise(function (res) { setTimeout(function () {
         var cur = db[id] || {};
-        if (!force && (cur.answer || '') !== (base || '')) return res({ ok: false, conflict: true, answer: cur.answer || '', by: cur.by || '', files: cur.files || null });
+        if ((cur.answer || '') !== (base || '') || !sameFiles(cur.files, had)) return res({ ok: false, conflict: true, answer: cur.answer || '', by: cur.by || '', files: cur.files || null });
         if (text || files) { db[id] = { by: me(), at: Date.now() }; if (text) db[id].answer = text; if (files) db[id].files = files; } else delete db[id];
         push(); res({ ok: true });
       }, 150); });

@@ -91,6 +91,10 @@
   .btn.send { min-width: 9.5em; }
   .row .push { margin-left: auto; }
   .warn { background: var(--edit-bg); color: var(--edit); border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-top: 8px; }
+  .ans { background: var(--tint); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; margin: 8px 0; }
+  .warn .ans { background: #fff; color: var(--ink); }
+  .warn .att { margin-bottom: 8px; }
+  .row + textarea { margin-top: 8px; }   /* 빨간 '내 글로 덮어쓰기' 단추가 글 칸에 붙지 않게 */
   .msg { font-size: 13px; color: var(--sub); margin-top: 6px; min-height: 20px; }
   .msg.bad { color: var(--red); }
   .empty-all { text-align: center; color: var(--sub); padding: 32px 0; }
@@ -235,7 +239,7 @@ var SAY = {
   late: '저장이 오래 걸리고 있어요. 인터넷 연결을 확인해 주세요',
   kept: '. 쓰신 글은 그대로 있어요'
 };
-var S = { got: {}, slow: false, ed: {}, mine: [], note: '', sheetNote: '', rOpen: {}, rDraft: {}, rBusy: {}, name: '', reqs: {}, live: false, filter: '', text: '', files: [], busy: '', err: '', admin: false, hours: '', sheetHours: null, until: 0, sheetUntil: '', screens: '', sheetScreens: '', screen: '' };
+var S = { asked: 0, got: {}, slow: false, ed: {}, mine: [], note: '', sheetNote: '', rOpen: {}, rDraft: {}, rBusy: {}, name: '', reqs: {}, live: false, filter: '', text: '', files: [], busy: '', err: '', admin: false, hours: '', sheetHours: null, until: 0, sheetUntil: '', screens: '', sheetScreens: '', screen: '' };
 var $app = document.getElementById('app'), $pick = document.getElementById('pick'), $viewer = document.getElementById('viewer'), $sheet = document.getElementById('sheet');
 var fb = null;
 
@@ -435,7 +439,15 @@ async function connect() {
     setStatus: function (id, st) { return late(d.set(R('requests/' + id + '/status'), st)); },
     setReply: function (id, v) { return late(v ? d.set(R('requests/' + id + '/reply'), v) : d.remove(R('requests/' + id + '/reply'))); },
     delReq: function (id) { return late(d.remove(R('requests/' + id))); },
-    editReq: function (id, v) { return late(d.update(R('requests/' + id), v)); },
+    // same: 고치기 시작할 때 본 그대로인지. 아니면 저장하지 않고 지금 저장되어 있는 요청을 돌려준다
+    editReq: function (id, v, same) {
+      var seen, lost;
+      return late(d.runTransaction(R('requests/' + id), function (cur) {
+        seen = null; lost = !cur; if (lost) return null;
+        if (!same(cur)) { seen = cur; return; }   // 그만둠
+        return edited(cur, v);
+      })).then(function () { if (lost) throw new Error('그사이 지워진 요청'); return seen; });
+    },
     setHours: function (h) { return late(d.set(R('settings/hours'), h)); },
     setNote: function (t) { return late(t ? d.set(R('settings/note'), t) : d.remove(R('settings/note'))); },
     setSeen: function (id, v) { return late(d.set(R('requests/' + id + '/seen'), v)); },
@@ -482,6 +494,9 @@ async function send() {
 }
 
 // 요청 고치기: 쓴 사람(이 기기에서 보낸 요청)과 운영진. 새 첨부 원본을 먼저 올리고, 글·첨부 목록을 바꾼 뒤, 뺀 첨부 원본을 지운다
+function edited(r, v) {   // 상태, 답글, 확인은 그대로 두고 글과 첨부만 바꾼 요청
+  var n = Object.assign({}, r, v); Object.keys(v).forEach(function (k) { if (v[k] == null) delete n[k]; }); return n;
+}
 async function esave(id) {
   var e = S.ed[id]; if (!e) return;
   if (closed() && !S.admin) { delete S.ed[id]; toast('수정 기간이 끝나 고친 내용을 저장하지 못했어요'); render(); return; }
@@ -495,13 +510,15 @@ async function esave(id) {
       if (f.d && !f.up) { if (DEMO) demo.blobs[f.id] = f.d; else await fb.putBlob(f.id, f.d); f.up = true; }
       (map = map || {})[f.id] = f.meta;
     }
-    var gone = Object.keys((S.reqs[id] || {}).files || {}).filter(function (k) { return !map || !map[k]; });
+    var gone = e.had.filter(function (k) { return !map || !map[k]; });
     var v = { text: text || null, files: map };
-    if (DEMO) demo.edit(id, v); else await fb.editReq(id, v);
+    var same = function (r) { return (r.text || '') === e.base && sameFiles(r.files, e.had); };
+    var seen = DEMO ? demo.edit(id, v, same) : await fb.editReq(id, v, same);
+    if (seen) { if (S.ed[id] === e) edAsk(id, e, seen); render(); return; }   // 저장하는 동안 취소했으면 묻지 않는다
     gone.forEach(function (k) { if (DEMO) delete demo.blobs[k]; else fb.delBlob(k); });
     if (S.ed[id] === e) { delete S.ed[id]; dropText('ed-' + id); }   // 저장하는 동안 취소하고 다시 연 칸은 닫지 않는다
     toast('고친 내용을 저장했어요'); render();
-  } catch (err) { console.error(err); e.busy = ''; e.err = SAY.save; render(); }
+  } catch (err) { console.error(err); e.busy = ''; e.err = SAY.save; if (S.live && !S.reqs[id]) toast('저장하지 못했어요. 그사이 이 요청이 지워졌어요'); render(); }
 }
 
 // ---------- 화면 ----------
@@ -514,6 +531,8 @@ function drawAround(h) {
   if (!box || box.tagName !== 'TEXTAREA' || (window.event && window.event.type === 'click')) return false;
   next.innerHTML = h;
   var twin = next.querySelector('textarea[id="' + box.id + '"]'); if (!twin || twin.value !== box.value.replace(/^\n/, '')) return false;   // 저장해서 닫히거나 보내서 비워지는 칸은 새로 그린다(맨 앞 줄바꿈 하나는 새로 만든 글 칸에서 빠져서 빼고 견준다)
+  // '어떻게 할까요?'가 새로 뜰 때는 붙잡지 않는다. 붙잡으면 골라야 할 그 상자가 맨 위 줄 뒤로 올라가서 저장이 안 된 줄 모른다
+  if (Array.prototype.some.call(next.querySelectorAll('[data-ask]'), function (b) { return !$app.querySelector('[data-ask="' + b.dataset.ask + '"]'); })) return false;
   var was = box.getBoundingClientRect().top;
   for (var a = box, b = twin; a !== $app; a = a.parentNode, b = b.parentNode) {
     while (a.previousSibling) a.previousSibling.remove();
@@ -600,7 +619,7 @@ function screenList(s) { return String(s == null ? S.screens : s).split(',').map
 // box: 글 칸의 id(새 요청 rq-text, 고치기 ed-…, 답글 rp-…). was: 쓰기 시작할 때 저장되어 있던 글. 닫아 둔 사이에 바뀌었으면 바뀐 글도 글 칸 위에 보인다(old). 사진과 파일은 보관하지 않는다
 function keepAt(box) { return 'rq_keep/' + PAGE + '/' + box; }
 function dropText(box) { store(keepAt(box), null); }
-function keepText(box, text, was) { store(keepAt(box), text.trim() && text !== was ? JSON.stringify({ text: text, was: was }) : null); }
+function keepText(box, text, was, lead) { store(keepAt(box), text.trim() && text !== was ? JSON.stringify({ text: text, was: was, lead: lead || undefined }) : null); }
 function keptText(box, now) {
   var k = null; try { k = JSON.parse(load(keepAt(box))); } catch (e) {}
   if (!k || typeof k.text !== 'string') return null;
@@ -616,14 +635,53 @@ function newOpen() {
 // again: 페이지를 다시 연 때. 쓰던 글이 있는 칸만 연다
 function edOpen(id, again) {
   var r = S.reqs[id] || {}, now = r.text || '', k = keptText('ed-' + id, now); if (again && !k) return;
-  S.ed[id] = { text: k ? k.text : now, was: k ? k.was : now, old: k && k.was !== now ? now : '', files: Object.keys(r.files || {}).map(function (f) { return { id: f, meta: r.files[f] }; }), err: '', busy: '' };
+  var moved = k && k.was !== now, had = Object.keys(r.files || {});
+  // base와 had: 지금 저장되어 있고 화면에도 보이는 글과 첨부. 저장할 때 그대로인지 본다. from: 고치기 시작할 때의 글
+  S.ed[id] = { base: now, had: had, from: k ? k.was : now, ask: null, lead: k && k.lead && !moved ? { text: k.lead, had: had } : null,
+    text: k ? moved ? mineOnly(k.text, k.lead) : k.text : now, was: k ? k.was : now, old: k && k.was !== now ? now : '', files: Object.keys(r.files || {}).map(function (f) { return { id: f, meta: r.files[f] }; }), err: '', busy: '' };
 }
 function rpOpen(id, again) {
   var r = S.reqs[id] || {}, now = (r.reply || {}).text || '', k = keptText('rp-' + id, now); if (again && !k) return;
   S.rOpen[id] = { was: k ? k.was : now, old: k && k.was !== now && now ? r.reply : null }; S.rDraft[id] = k ? k.text : now;
 }
+// 저장된 첨부(map)가 내가 본 첨부(ids) 그대로인지
+function sameFiles(map, ids) { var now = Object.keys(map || {}); return now.length === ids.length && now.every(function (k) { return ids.indexOf(k) >= 0; }); }
+// 덧붙인 글에서 앞에 이어 붙인 다른 글을 떼고 내가 쓴 글만 남긴다
+function mineOnly(text, lead) { return lead && text.indexOf(lead) === 0 ? text.slice(lead.length) : text; }
+function edKeep(id, e) { keepText('ed-' + id, e.text, e.was, e.lead && e.lead.text); }
+// 고친 내용을 저장하려는데 다른 기기에서 그사이 글이나 첨부를 바꿔 놓은 때 '어떻게 할까요?'를 띄운다(2026-12-23 저자 '1a'). r: 지금 저장되어 있는 요청
+// e.lead: 앞서 덧붙이기나 덮어쓰기를 골라 저장하던 것(text 내 글 앞에 이어 붙인 글, had 그때 내 첨부, mine 고친 말이 없어서 그 글로 바꿔 두기 전의 내 글)
+function edAsk(id, e, r) {
+  var L = e.lead, now = r.text || '', files = r.files || {};
+  if (L) e.text = L.mine != null && e.text === e.base ? L.mine : mineOnly(e.text, L.text);
+  // 다른 기기에서 뺀 첨부는 원본이 이미 지워져서 내 것에서도 뺀다. f.d: 내가 새로 넣은 것
+  e.files = e.files.filter(function (f) { return f.d || (files[f.id] && (!L || L.had.indexOf(f.id) >= 0)); });
+  e.ask = { text: now, files: files, only: now === e.base && (!L || !!L.only), n: ++S.asked };   // only: 글은 그대로이고 첨부만 바뀜
+  e.lead = null; e.old = ''; e.busy = ''; edKeep(id, e);
+}
+// 물음에 답한 것을 저장한다. 지금 보고 있는 것까지만 바꾸고, 그 뒤에 또 바뀌었으면 esave가 다시 물어본다
+function edPick(id, more) {
+  var e = S.ed[id], a = e && e.ask; if (!a || e.busy) return;
+  e.lead = { text: '', had: e.files.map(function (f) { return f.id; }) };
+  if (more) {
+    if (a.only) e.lead.only = true;
+    else if (e.text.trim() === e.from.trim()) { e.lead.mine = e.text; e.text = a.text; }   // 고친 말이 없으면(사진만 넣음) 옛 글을 덧붙이지 않는다
+    else { e.lead.text = a.text ? a.text + '\n\n' : ''; e.text = e.lead.text + e.text; }
+    e.files = Object.keys(a.files).map(function (k) { return { id: k, meta: a.files[k] }; }).concat(e.files.filter(function (f) { return !a.files[f.id]; }));
+    e.ask = null; e.was = a.text;   // 덮어쓰기는 e.was를 그대로 둔다. 저장이 끝나기 전에 닫았다가 다시 열면 바뀐 글이 또 보이게
+  }
+  e.base = a.text; e.had = Object.keys(a.files); edKeep(id, e);
+  esave(id);
+}
 function mayEdit(id) { return S.admin || (S.mine.indexOf(id) >= 0 && !closed()); }
 
+function askHtml(id, e) {
+  var a = e.ask, off = e.busy ? ' disabled' : '', files = Object.keys(a.files).map(function (k) { return { id: k, meta: a.files[k] }; });
+  return '<div class="warn">방금 다른 기기에서 이 요청' + (a.only ? '의 첨부를 먼저 바꿨어요.' : '을 먼저 고쳤어요.') + (a.text && !a.only ? '<div class="ans">' + esc(a.text) + '</div>' : ' ') + attHtml(files, id, false) + '어떻게 할까요?</div>' +
+    '<div class="row"><button class="btn main" data-act="eappend" data-id="' + id + '"' + off + '>' + (a.only ? '바뀐 첨부와 함께 저장하기' : '그 글 밑에 내 글 덧붙이기') + '</button>' +
+    '<button class="btn red" data-act="eforce" data-ask="' + a.n + '" data-id="' + id + '"' + off + '>내 글로 덮어쓰기</button>' +
+    '<button class="btn" data-act="eclose" data-id="' + id + '">내 글 버리기</button></div>';
+}
 function card(r) {
   var st = r.status in STATUS ? r.status : 'new';
   var h = '<div class="card c-' + st + '" id="r-' + r.id + '">';
@@ -633,11 +691,13 @@ function card(r) {
   h += '</div>';
   if (ed) {
     if (ed.old) h += md(ed.old);
-    h += '<div class="reply-edit"><textarea id="ed-' + r.id + '" data-eid="' + r.id + '" maxlength="5000"' + (ed.busy === 'save' ? ' readonly' : '') + '>' + esc(ed.text) + '</textarea>';
+    h += '<div class="reply-edit">' + (ed.ask ? askHtml(r.id, ed) : '') + '<textarea id="ed-' + r.id + '" data-eid="' + r.id + '" maxlength="5000"' + (ed.busy === 'save' ? ' readonly' : '') + '>' + esc(ed.text) + '</textarea>';
     h += attHtml(ed.files, 'ed:' + r.id, !ed.busy);
-    h += '<div class="row"><button class="btn main" data-act="esave" data-id="' + r.id + '"' + (ed.busy ? ' disabled' : '') + '>고친 내용 저장</button>';
-    h += '<button class="btn" data-act="attach" data-id="' + r.id + '"' + (ed.busy ? ' disabled' : '') + '>사진·파일 넣기</button>';
-    h += '<button class="btn push" data-act="eclose" data-id="' + r.id + '">취소</button></div>';
+    if (!ed.ask) {
+      h += '<div class="row"><button class="btn main" data-act="esave" data-id="' + r.id + '"' + (ed.busy ? ' disabled' : '') + '>고친 내용 저장</button>';
+      h += '<button class="btn" data-act="attach" data-id="' + r.id + '"' + (ed.busy ? ' disabled' : '') + '>사진·파일 넣기</button>';
+      h += '<button class="btn push" data-act="eclose" data-id="' + r.id + '">취소</button></div>';
+    }
     h += msgHtml(ed.busy === 'prep' ? '사진 준비 중…' : ed.busy ? '저장 중…' : ed.err || '', ed.err, [SAY.blankEd, SAY.file, SAY.save]) + '</div>';
   } else if (r.text) h += md(r.text);
   var files = Object.keys(r.files || {}).map(function (k) { return { id: k, meta: r.files[k] }; });
@@ -749,7 +809,7 @@ $app.addEventListener('input', function (e) {
   var box = e.target, v = box.value, rid = box.dataset.rid, eid = box.dataset.eid;
   if (box.id === 'rq-text') { S.text = v; keepText(box.id, v, ''); }
   else if (rid) { S.rDraft[rid] = v; keepText(box.id, v, S.rOpen[rid].was); }
-  else if (eid && S.ed[eid]) { S.ed[eid].text = v; keepText(box.id, v, S.ed[eid].was); }
+  else if (eid && S.ed[eid]) { S.ed[eid].text = v; edKeep(eid, S.ed[eid]); }
 });
 $app.addEventListener('paste', function (e) {
   var fs = e.clipboardData && e.clipboardData.files;
@@ -786,6 +846,8 @@ $app.addEventListener('click', function (e) {
     edOpen(id); render(); var et = document.getElementById('ed-' + id); if (et) et.focus();
   } else if (act === 'eclose') {
     delete S.ed[id]; dropText('ed-' + id); render();
+  } else if (act === 'eappend' || act === 'eforce') {
+    edPick(id, act === 'eappend');
   } else if (act === 'esave') {
     esave(id);
   } else if (act === 'send') {
@@ -835,7 +897,7 @@ function demoConnect() {
   demo = {
     blobs: {}, settings: { hours: '9,18' },
     put: function (id, v) { db[id] = v; push(); },
-    edit: function (id, v) { Object.keys(v).forEach(function (k) { if (v[k] == null) delete db[id][k]; else db[id][k] = v[k]; }); push(); },
+    edit: function (id, v, same) { if (!same(db[id])) return db[id]; db[id] = edited(db[id], v); push(); },
     status: function (id, v) { db[id].status = v; push(); },
     seen: function (id, v) { db[id].seen = v; push(); },
     reply: function (id, v, done) { if (v) db[id].reply = v; else delete db[id].reply; if (done) db[id].status = 'done'; push(); },
